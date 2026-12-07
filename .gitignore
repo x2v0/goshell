@@ -15,3 +15,6 @@ app/android/app/src/main/java/
 # OS / IDE
 .DS_Store
 .vscode/
+
+# Test artifacts
+app/go/content/

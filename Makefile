@@ -22,6 +22,7 @@ prepare_java:
 	@cp android/BaseMainActivity.java $(PKG_DIR)/
 	@cp android/ServerService.java $(PKG_DIR)/
 	@cp android/ServerLauncher.java $(PKG_DIR)/
+	@cp android/ImportHelper.java $(PKG_DIR)/
 
 # 1. goRO на базе base.apk
 goRO: base prepare_java
@@ -93,3 +94,11 @@ demo-webRO: webRO
 demo-webRW: webRW
 	@echo "=== Installing webRW ==="
 	@termux-open build/webRW.apk
+
+demo-goRO: goRO
+	@echo "=== Installing goRO (headless RO) ==="
+	@termux-open build/goRO.apk
+
+demo-goRW: goRW
+	@echo "=== Installing goRW (headless RW) ==="
+	@termux-open build/goRW.apk
