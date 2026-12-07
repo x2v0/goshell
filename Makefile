@@ -58,3 +58,38 @@ webRW: webRO prepare_java
 	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web" -trimpath -ldflags="-s -w" -o ../../build/server_web_rw ./cmd/server
 	@cp build/server_web_rw $(JNI_DIR)/libgoshell-server.so
 	@wta build -c wta-webRW.yaml -out build/webRW.apk
+
+
+.PHONY: test-goRO test-goRW demo-webRO demo-webRW tests
+
+tests: test-goRO test-goRW
+
+test-goRO: goRO
+	@echo "=== Testing goRO ==="
+	@cd app/go && go build -o ../../build/server_test_ro ./cmd/server
+	@./build/server_test_ro -port 8334 -token secret123 > /dev/null 2>&1 & echo $$! > build/server.pid
+	@sleep 1
+	@python3 tests/test_api.py 8334 secret123 || (kill `cat build/server.pid` && exit 1)
+	@kill `cat build/server.pid` 2>/dev/null || true
+	@rm -f build/server.pid
+
+test-goRW: goRW
+	@echo "=== Testing goRW (with Mock SAF) ==="
+	@cd tests/mock_saf && go build -o ../../build/mock_saf main.go
+	@./build/mock_saf > /dev/null 2>&1 & echo $$! > build/mock_saf.pid
+	@sleep 1
+	@cd app/go && go build -tags rw -o ../../build/server_test_rw ./cmd/server
+	@./build/server_test_rw -port 8335 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > build/server.pid
+	@sleep 1
+	@python3 tests/test_api.py 8335 secret123 || (kill `cat build/server.pid` && kill `cat build/mock_saf.pid` && exit 1)
+	@kill `cat build/server.pid` 2>/dev/null || true
+	@kill `cat build/mock_saf.pid` 2>/dev/null || true
+	@rm -f build/server.pid build/mock_saf.pid
+
+demo-webRO: webRO
+	@echo "=== Installing webRO ==="
+	@termux-open build/webRO.apk
+
+demo-webRW: webRW
+	@echo "=== Installing webRW ==="
+	@termux-open build/webRW.apk

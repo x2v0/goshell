@@ -62,6 +62,22 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 	}))
 
 	mux.HandleFunc("/api/files", auth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var body struct {
+				Path    string `json:"path"`
+				Content string `json:"content"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if err := repo.Save(r.Context(), body.Path, []byte(body.Content)); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		dir := r.URL.Query().Get("dir")
 		entries, err := repo.List(r.Context(), dir)
 		if err != nil {
