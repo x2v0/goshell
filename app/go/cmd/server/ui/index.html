@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>goRO Server</title>
+    <link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+    <header>
+        <div class="header-top">
+            <div class="logo">goRO</div>
+            <div class="status"><div class="dot"></div> Online</div>
+        </div>
+        <nav>
+            <button class="nav-btn active" data-tab="overview">Overview</button>
+            <button class="nav-btn" data-tab="files">Files</button>
+            <button class="nav-btn" data-tab="logs">Logs</button>
+            <button class="nav-btn" data-tab="auth">Auth Test</button>
+        </nav>
+    </header>
+    
+    <main class="content">
+        <div id="tab-overview" class="tab-content active">
+            <div class="card">
+                <h2>Executable Endpoints</h2>
+                <button class="btn-exec" onclick="runApi('options')">GET /api/options <span>→</span></button>
+                <button class="btn-exec" onclick="runApi('files')">GET /api/files <span>→</span></button>
+                <button class="btn-exec" onclick="runApi('logs')">GET /api/logs <span>→</span></button>
+                <button class="btn-exec danger" onclick="runApi('noauth')">GET /api/options (No Token) <span>→</span></button>
+                <pre id="exec-output" class="terminal" style="margin-top: 1rem;">// Click any endpoint above to execute</pre>
+            </div>
+        </div>
+        
+        <div id="tab-files" class="tab-content">
+            <div class="card">
+                <h2>Files (Read-Only)</h2>
+                <table id="files-table">
+                    <thead><tr><th>Path</th><th>Size</th><th>Type</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="tab-logs" class="tab-content">
+            <div class="card">
+                <h2>Server Logs</h2>
+                <pre id="logs-output" class="terminal">Loading...</pre>
+            </div>
+        </div>
+        
+        <div id="tab-auth" class="tab-content">
+            <div class="card">
+                <h2>Auth Test (Standalone)</h2>
+                <p style="margin-bottom: 1rem; color: var(--text-muted);">Test how the server responds to requests without a token.</p>
+                <button id="btn-test-auth" class="btn">Make Request (No Token)</button>
+                <pre id="auth-output" class="terminal" style="margin-top: 1rem;">Waiting for request...</pre>
+            </div>
+        </div>
+    </main>
+    <script src="/ui/app.js"></script>
+</body>
+</html>

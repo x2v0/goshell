@@ -1,0 +1,16 @@
+app:
+  name: "base"
+  package: "com.x2v0.goshell"
+  versionCode: 1
+  versionName: "0.1.0"
+type: custom
+custom:
+  sources:
+    - "base/src"
+  manifest: "base/AndroidManifest.xml"
+  resources: "base/res"
+  minApi: 26
+  targetApi: 34
+  javaRelease: "17"
+output:
+  path: "build/base.apk"

@@ -1,0 +1,20 @@
+app:
+  name: "webRO"
+  package: "com.x2v0.goshell"
+  versionCode: 1
+  versionName: "0.1.0"
+template:
+  apk: "build/goRO.apk"
+type: custom
+custom:
+  sources:
+    - "app/android/app/src/main/java"
+  jniLibs:
+    - "app/android/app/src/main/jniLibs"
+  manifest: "app/android/app/src/main/AndroidManifest.xml"
+  resources: "app/android/app/src/main/res"
+  minApi: 26
+  targetApi: 34
+  javaRelease: "17"
+output:
+  path: "build/webRO.apk"

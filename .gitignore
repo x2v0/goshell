@@ -1,0 +1,17 @@
+# Go build artifacts
+build/
+dist/
+app/go/server
+*.so
+
+# Generated Android files (created by Makefile)
+app/android/app/src/main/
+app/android/app/src/main/java/
+
+# APKs
+*.apk
+*.idsig
+
+# OS / IDE
+.DS_Store
+.vscode/
