@@ -171,7 +171,7 @@ func (c *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 
 func (c *Repo) Save(ctx context.Context, path string, data []byte) error {
 	return c.withConn(ctx, func() error {
-		if _, werr := io.WriteString(c.conn, fmt.Sprintf("WRITE %s 0\n", path)); werr != nil {
+		if _, werr := io.WriteString(c.conn, fmt.Sprintf("WRITE %s 0 %d\n", path, len(data))); werr != nil {
 			return fmt.Errorf("safblob: write WRITE: %w", werr)
 		}
 		if _, werr := c.conn.Write(data); werr != nil {

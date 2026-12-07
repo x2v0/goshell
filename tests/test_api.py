@@ -1,0 +1,43 @@
+import sys
+import urllib.request
+import urllib.error
+import json
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8333
+TOKEN = sys.argv[2] if len(sys.argv) > 2 else "secret123"
+BASE = f"http://127.0.0.1:{PORT}"
+
+def check(name, url, method="GET", headers=None, data=None, expected=200):
+    req = urllib.request.Request(url, method=method, headers=headers or {})
+    if data:
+        req.data = json.dumps(data).encode()
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req) as res:
+            code = res.status
+            body = res.read().decode()
+    except urllib.error.HTTPError as e:
+        code = e.code
+        body = e.read().decode()
+    except Exception as e:
+        print(f"FAIL: {name} - {e}")
+        sys.exit(1)
+
+    if code != expected:
+        print(f"FAIL: {name} - expected {expected}, got {code}")
+        sys.exit(1)
+    print(f"PASS: {name}")
+    return body
+
+print(f"=== Testing REST API on {BASE} ===")
+check("401 Unauthorized", f"{BASE}/api/options", expected=401)
+check("200 OK (Bearer)", f"{BASE}/api/options", headers={"Authorization": f"Bearer {TOKEN}"})
+check("200 OK (Query)", f"{BASE}/api/options?token={TOKEN}")
+body = check("200 OK (files)", f"{BASE}/api/files", headers={"Authorization": f"Bearer {TOKEN}"})
+if not body.strip().startswith("["):
+    print(f"FAIL: unexpected /api/files body: {body}")
+    sys.exit(1)
+
+# Тест записи (только для RW)
+check("POST /api/files", f"{BASE}/api/files", method="POST", headers={"Authorization": f"Bearer {TOKEN}"}, data={"path": "test_write.md", "content": "hello"})
+print("=== ALL PYTHON TESTS PASSED ===")
