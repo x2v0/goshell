@@ -1,6 +1,6 @@
 app:
   name: "goRW"
-  package: "com.x2v0.goshell"
+  package: "com.x2v0.goshell.rw"
   versionCode: 1
   versionName: "0.1.0"
 template:

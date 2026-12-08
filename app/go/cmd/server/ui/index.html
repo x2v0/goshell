@@ -9,7 +9,7 @@
 <body>
     <header>
         <div class="header-top">
-            <div class="logo">goRO</div>
+            <div class="logo">goshell</div>
             <div class="status"><div class="dot"></div> Online</div>
         </div>
         <nav>
@@ -17,6 +17,7 @@
             <button class="nav-btn" data-tab="files">Files</button>
             <button class="nav-btn" data-tab="logs">Logs</button>
             <button class="nav-btn" data-tab="auth">Auth Test</button>
+            <button class="nav-btn" data-tab="editor">Editor</button>
         </nav>
     </header>
     
@@ -55,6 +56,21 @@
                 <p style="margin-bottom: 1rem; color: var(--text-muted);">Test how the server responds to requests without a token.</p>
                 <button id="btn-test-auth" class="btn">Make Request (No Token)</button>
                 <pre id="auth-output" class="terminal" style="margin-top: 1rem;">Waiting for request...</pre>
+            </div>
+        </div>
+
+        <div id="tab-editor" class="tab-content">
+            <div class="card">
+                <h2>Read / Write / Edit</h2>
+                <button id="btn-pick-saf" class="btn" style="margin-bottom: 1rem;">Pick SAF Folder (Android)</button>
+                <div id="saf-spinner" style="display:none; margin-bottom: 1rem; color: var(--accent);">⏳ Updating SAF folder...</div>
+                <div style="margin-bottom: 1rem;">
+                    <input type="text" id="edit-path" placeholder="File path (e.g. test.md)" style="width: 100%; padding: 0.8rem; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 0.5rem;">
+                    <textarea id="edit-content" placeholder="File content..." style="width: 100%; height: 150px; padding: 0.8rem; border-radius: 8px; border: 1px solid var(--border); font-family: monospace;"></textarea>
+                </div>
+                <button id="btn-save" class="btn">Save File (POST /api/files)</button>
+                <div id="save-spinner" style="display:none; margin-top: 1rem; color: var(--accent);">⏳ Saving file...</div>
+                <pre id="save-output" class="terminal" style="margin-top: 1rem; display: none;"></pre>
             </div>
         </div>
     </main>

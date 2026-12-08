@@ -31,7 +31,6 @@ public class BaseMainActivity extends Activity {
                 
                 Intent svc = new Intent(this, ServerService.class)
                         .putExtra(ServerService.KEY_TREE, tree.toString());
-                stopService(svc);
                 if (android.os.Build.VERSION.SDK_INT >= 26) {
                     startForegroundService(svc);
                 } else {

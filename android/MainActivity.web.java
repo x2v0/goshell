@@ -26,6 +26,7 @@ public class MainActivity extends BaseMainActivity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         webView.setWebViewClient(new WebViewClient());
+        webView.addJavascriptInterface(new ShellBridge(), "AndroidShell");
         
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -60,5 +61,30 @@ public class MainActivity extends BaseMainActivity {
         if (n > 0) {
             if (webView != null) webView.post(() -> webView.reload());
         }
+
+        // Сервер больше не перезапускается. Просто убираем спиннер в WebView.
+        if (requestCode == REQ_SAF_TREE) {
+            if (webView != null) {
+                webView.post(() -> webView.evaluateJavascript(
+                    "document.getElementById('saf-spinner').style.display='none';" +
+                    "document.getElementById('btn-pick-saf').disabled=false;" +
+                    "document.getElementById('btn-pick-saf').innerText='✅ SAF Folder Selected';",
+                    null
+                ));
+            }
+        }
     }
+
+    public class ShellBridge {
+        @android.webkit.JavascriptInterface
+        public void chooseSafFolder() {
+            runOnUiThread(() -> MainActivity.this.chooseSafFolder());
+        }
+        @android.webkit.JavascriptInterface
+        public String getSafFolder() {
+            return getSharedPreferences(ServerService.PREFS, MODE_PRIVATE)
+                .getString(ServerService.KEY_TREE, "");
+        }
+    }
+
 }
