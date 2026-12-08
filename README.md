@@ -14,3 +14,17 @@ make tests
 
 ## 🔐 Безопасность
 Все запросы требуют токен, генерируемый при первом запуске.
+
+## 📊 Статус (v0.1.4)
+
+- **5 APK**: `base`, `goRO`, `goRW`, `webRO`, `webRW` (разные package names — ставятся одновременно).
+- **RO-семантика (BUG-007)**: `goRO`/`webRO` отдают `405` на `POST /api/files` (`readOnlyRepo`, `ErrReadOnly`). `goRW`/`webRW` пишут (`200`).
+- **Тесты**: `make tests` — RO (`405`) + RW (`200`), критерий Хиппа (RED→GREEN).
+- **`make help`** — список целей.
+- **Реестр инцидентов**: `BUGS.md`.
+
+## 📚 Документация
+
+- `ARCHITECTURE.md` — 5 уровней, package names, build tags.
+- `BUGS.md` — реестр (BUG-007).
+- `STEPS.md`, `RESURRECT.md` — в `~/deepsick` (там же Phase 4/5).
