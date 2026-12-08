@@ -15,11 +15,13 @@ make tests
 ## 🔐 Безопасность
 Все запросы требуют токен, генерируемый при первом запуске.
 
-## 📊 Статус (v0.1.4)
+## 📊 Статус (v0.1.5)
 
 - **5 APK**: `base`, `goRO`, `goRW`, `webRO`, `webRW` (разные package names — ставятся одновременно).
 - **RO-семантика (BUG-007)**: `goRO`/`webRO` отдают `405` на `POST /api/files` (`readOnlyRepo`, `ErrReadOnly`). `goRW`/`webRW` пишут (`200`).
-- **Тесты**: `make tests` — RO (`405`) + RW (`200`), критерий Хиппа (RED→GREEN).
+- **Тесты**: `make tests` — RO (`405`) + RW (`200`) + webRO/webRW; критерий Хиппа (RED→GREEN).
+- **Web demos**: `make demo-webRO` / `demo-webRW` — WebView + `/ui/*` (embed) + токен из `/`.
+- **`-root` fix**: RO-варианты читают `getExternalFilesDir()/content` (совпадает с Java-локальным fallback).
 - **`make help`** — список целей.
 - **Реестр инцидентов**: `BUGS.md`.
 

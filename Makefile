@@ -1,4 +1,4 @@
-.PHONY: help all clean stage-headless stage-web tests test-goRO test-goRW demo-goRO demo-goRW demo-webRO demo-webRW
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW
 
 BUILD_DIR := build
 
@@ -86,6 +86,15 @@ stage-web:  ## Stage Java sources for web (webRO/webRW)
 	@cp android/AndroidManifest.web.xml app/android/app/src/main/AndroidManifest.xml
 
 # ---- Demo (just install) ----
+inspect:  ## Inspect all 5 APKs via wta inspect --json (rule #22)
+	@for f in build/base.apk build/goRO.apk build/goRW.apk build/webRO.apk build/webRW.apk; do \
+		echo "=== $$f ==="; \
+		wta inspect "$$f" --json || exit 1; \
+	done
+
+verify:  ## Verify 5 APKs: versionCode=2, versionName=0.1.5, 4 unique jniLibs sha256
+	@python3 tests/verify_apks.py
+
 demo-goRO: $(BUILD_DIR)/goRO.apk  ## Install goRO.apk (headless RO)
 	@echo "=== Installing goRO ==="
 	@termux-open $<
@@ -110,7 +119,19 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-goRO test-goRW  ## Run all tests (goRO + goRW)
+tests: test-unit test-goRO test-goRW test-webRO test-webRW  ## Run all (Go unit + Python integration)
+
+tests-web: test-webRO test-webRW  ## Run web tests only
+
+test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
+	@echo "=== go test (headless RO) ==="
+	@cd app/go && go test -count=1 ./cmd/server/
+	@echo "=== go test (headless RW) ==="
+	@cd app/go && go test -count=1 -tags rw ./cmd/server/
+	@echo "=== go test (web RO) ==="
+	@cd app/go && go test -count=1 -tags web ./cmd/server/
+	@echo "=== go test (web RW) ==="
+	@cd app/go && go test -count=1 -tags "rw web" ./cmd/server/
 
 test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (RO: POST -> 405)
 	@echo "=== Testing goRO ==="
@@ -135,6 +156,33 @@ test-goRW: $(BUILD_DIR)/server_rw  ## Test goRW (RW: POST -> 200, mock SAF)
 	@$(BUILD_DIR)/server_rw -port 8335 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
 	@python3 tests/test_api.py 8335 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid
+
+test-webRO: $(BUILD_DIR)/server_web_ro  ## Test webRO (web UI + RO: POST -> 405)
+	@echo "=== Testing webRO ==="
+	@pkill -9 -x server 2>/dev/null || true
+	@pkill -9 -x server_web_ro 2>/dev/null || true
+	@sleep 0.3
+	@$(BUILD_DIR)/server_web_ro -port 8336 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@EXPECT_RO=1 EXPECT_WEB=1 python3 tests/test_api.py 8336 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid
+
+test-webRW: $(BUILD_DIR)/server_web_rw  ## Test webRW (web UI + RW: POST -> 200)
+	@echo "=== Testing webRW (with Mock SAF) ==="
+	@pkill -9 -x server 2>/dev/null || true
+	@pkill -9 -x server_web_rw 2>/dev/null || true
+	@pkill -9 -x mock_saf 2>/dev/null || true
+	@sleep 0.3
+	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
+	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
+	@sleep 1
+	@$(BUILD_DIR)/server_web_rw -port 8337 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@EXPECT_WEB=1 python3 tests/test_api.py 8337 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid

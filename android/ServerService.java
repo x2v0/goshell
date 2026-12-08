@@ -100,8 +100,14 @@ public class ServerService extends Service {
             soFile.setExecutable(true);
 
             // ВСЕГДА используем safblob! Java будет решать, откуда брать файлы.
+            File extDir = getExternalFilesDir(null);
+            if (extDir == null) extDir = getFilesDir();
+            File contentDir = new File(extDir, "content");
+            contentDir.mkdirs();
+
             ProcessBuilder pb = new ProcessBuilder(
                 soFile.getAbsolutePath(),
+                "-root", contentDir.getAbsolutePath(),
                 "-storage-url", "safblob://app/default",
                 "-port", String.valueOf(PORT),
                 "-log-level", "info",

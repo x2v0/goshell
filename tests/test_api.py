@@ -52,4 +52,19 @@ else:
           headers={"Authorization": f"Bearer {TOKEN}"},
           data={"path": "test_write.md", "content": "hello"},
           expected=200)
+if os.environ.get("EXPECT_WEB") == "1":
+    body = check("WEB: GET / (200)", f"{BASE}/")
+    if f"window.API_TOKEN = '{TOKEN}'" not in body:
+        print("FAIL: WEB: token not injected into /")
+        sys.exit(1)
+    print("PASS: WEB: token injected")
+
+    body = check("WEB: GET /ui/app.js (200)", f"{BASE}/ui/app.js")
+    if "window.API_TOKEN" not in body:
+        print("FAIL: WEB: app.js missing")
+        sys.exit(1)
+    print("PASS: WEB: app.js served")
+
+    check("WEB: GET /ui/style.css (200)", f"{BASE}/ui/style.css")
+
 print("=== ALL PYTHON TESTS PASSED ===")
