@@ -114,6 +114,9 @@ tests: test-goRO test-goRW  ## Run all tests (goRO + goRW)
 
 test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (RO: POST -> 405)
 	@echo "=== Testing goRO ==="
+	@pkill -9 -x server 2>/dev/null || true
+	@pkill -9 -x server_ro 2>/dev/null || true
+	@sleep 0.3
 	@$(BUILD_DIR)/server_ro -port 8334 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
 	@EXPECT_RO=1 python3 tests/test_api.py 8334 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
@@ -122,6 +125,10 @@ test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (RO: POST -> 405)
 
 test-goRW: $(BUILD_DIR)/server_rw  ## Test goRW (RW: POST -> 200, mock SAF)
 	@echo "=== Testing goRW (with Mock SAF) ==="
+	@pkill -9 -x server 2>/dev/null || true
+	@pkill -9 -x server_rw 2>/dev/null || true
+	@pkill -9 -x mock_saf 2>/dev/null || true
+	@sleep 0.3
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
 	@sleep 1
