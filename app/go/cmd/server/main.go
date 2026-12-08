@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -72,6 +73,10 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 				return
 			}
 			if err := repo.Save(r.Context(), body.Path, []byte(body.Content)); err != nil {
+				if errors.Is(err, repository.ErrReadOnly) {
+					http.Error(w, "read-only repository", http.StatusMethodNotAllowed)
+					return
+				}
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}

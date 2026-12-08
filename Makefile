@@ -1,8 +1,18 @@
-.PHONY: all clean stage-headless stage-web tests test-goRO test-goRW demo-goRO demo-goRW demo-webRO demo-webRW
+.PHONY: help all clean stage-headless stage-web tests test-goRO test-goRW demo-goRO demo-goRW demo-webRO demo-webRW
 
 BUILD_DIR := build
 
-all: $(BUILD_DIR)/webRW.apk $(BUILD_DIR)/goRW.apk
+# ---- help ----
+help:  ## Show this help
+	@echo "Usage: make <target>"
+	@echo ""
+	@echo "Targets:"
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
+	  awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@echo ""
+	@echo "Build dir: $(BUILD_DIR)"
+
+all: $(BUILD_DIR)/webRW.apk $(BUILD_DIR)/goRW.apk  ## Build webRW + goRW (default)
 
 # ---- Source lists (for change detection) ----
 GO_SRCS := $(shell find app/go -name '*.go' 2>/dev/null)
@@ -61,14 +71,14 @@ $(BUILD_DIR)/webRW.apk: $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/server_web_rw
 	@wta build -c wta-webRW.yaml -out $@
 
 # ---- Staging (simple, no ifs) ----
-stage-headless:
+stage-headless:  ## Stage Java sources for headless (goRO/goRW)
 	@rm -rf app/android/app/src/main/java/com/x2v0/goshell
 	@mkdir -p app/android/app/src/main/java/com/x2v0/goshell app/android/app/src/main/jniLibs/arm64-v8a
 	@cp android/BaseMainActivity.java android/ServerService.java android/ServerLauncher.java android/ImportHelper.java app/android/app/src/main/java/com/x2v0/goshell/
 	@cp android/MainActivity.headless.java app/android/app/src/main/java/com/x2v0/goshell/MainActivity.java
 	@cp android/AndroidManifest.headless.xml app/android/app/src/main/AndroidManifest.xml
 
-stage-web:
+stage-web:  ## Stage Java sources for web (webRO/webRW)
 	@rm -rf app/android/app/src/main/java/com/x2v0/goshell
 	@mkdir -p app/android/app/src/main/java/com/x2v0/goshell app/android/app/src/main/jniLibs/arm64-v8a
 	@cp android/BaseMainActivity.java android/ServerService.java android/ServerLauncher.java android/ImportHelper.java app/android/app/src/main/java/com/x2v0/goshell/
@@ -76,41 +86,41 @@ stage-web:
 	@cp android/AndroidManifest.web.xml app/android/app/src/main/AndroidManifest.xml
 
 # ---- Demo (just install) ----
-demo-goRO: $(BUILD_DIR)/goRO.apk
+demo-goRO: $(BUILD_DIR)/goRO.apk  ## Install goRO.apk (headless RO)
 	@echo "=== Installing goRO ==="
 	@termux-open $<
 
-demo-goRW: $(BUILD_DIR)/goRW.apk
+demo-goRW: $(BUILD_DIR)/goRW.apk  ## Install goRW.apk (headless RW)
 	@echo "=== Installing goRW ==="
 	@termux-open $<
 
-demo-webRO: $(BUILD_DIR)/webRO.apk
+demo-webRO: $(BUILD_DIR)/webRO.apk  ## Install webRO.apk (WebView RO)
 	@echo "=== Installing webRO ==="
 	@termux-open $<
 
-demo-webRW: $(BUILD_DIR)/webRW.apk
+demo-webRW: $(BUILD_DIR)/webRW.apk  ## Install webRW.apk (WebView RW)
 	@echo "=== Installing webRW ==="
 	@termux-open $<
 
 # ---- Clean ----
-clean:
+clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -rf $(BUILD_DIR)
 	rm -rf app/android/app/src/main/java/com/x2v0/goshell
 	rm -rf app/android/app/src/main/jniLibs
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-goRO test-goRW
+tests: test-goRO test-goRW  ## Run all tests (goRO + goRW)
 
-test-goRO: $(BUILD_DIR)/server_ro
+test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (RO: POST -> 405)
 	@echo "=== Testing goRO ==="
 	@$(BUILD_DIR)/server_ro -port 8334 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@python3 tests/test_api.py 8334 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@EXPECT_RO=1 python3 tests/test_api.py 8334 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
 
-test-goRW: $(BUILD_DIR)/server_rw
+test-goRW: $(BUILD_DIR)/server_rw  ## Test goRW (RW: POST -> 200, mock SAF)
 	@echo "=== Testing goRW (with Mock SAF) ==="
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid

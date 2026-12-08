@@ -20,7 +20,10 @@ type RefreshResult struct {
 	Success bool
 }
 
-var ErrNotFound = errors.New("repository: not found")
+var (
+	ErrNotFound = errors.New("repository: not found")
+	ErrReadOnly = errors.New("repository: read-only")
+)
 
 type Repository interface {
 	Get(ctx context.Context, path string) ([]byte, error)

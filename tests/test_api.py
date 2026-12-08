@@ -38,6 +38,18 @@ if not body.strip().startswith("["):
     print(f"FAIL: unexpected /api/files body: {body}")
     sys.exit(1)
 
-# Тест записи (только для RW)
-check("POST /api/files", f"{BASE}/api/files", method="POST", headers={"Authorization": f"Bearer {TOKEN}"}, data={"path": "test_write.md", "content": "hello"})
+# Тест записи
+# RW (EXPECT_RO не задан): POST должен вернуть 200 (пишет файл)
+# RO (EXPECT_RO=1):       POST должен вернуть 405 (BUG-007, read-only)
+import os
+if os.environ.get("EXPECT_RO") == "1":
+    check("RO: POST /api/files -> 405", f"{BASE}/api/files", method="POST",
+          headers={"Authorization": f"Bearer {TOKEN}"},
+          data={"path": "should_not_exist.md", "content": "hi"},
+          expected=405)
+else:
+    check("RW: POST /api/files -> 200", f"{BASE}/api/files", method="POST",
+          headers={"Authorization": f"Bearer {TOKEN}"},
+          data={"path": "test_write.md", "content": "hello"},
+          expected=200)
 print("=== ALL PYTHON TESTS PASSED ===")
