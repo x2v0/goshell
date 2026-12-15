@@ -4,7 +4,10 @@ package main
 import (
 	"context"
 
+	"strings"
+
 	"github.com/x2v0/goshell/app/go/pkg/repository"
+	"github.com/x2v0/goshell/app/go/pkg/repository/github"
 	"github.com/x2v0/goshell/app/go/pkg/repository/fs"
 )
 
@@ -15,6 +18,9 @@ func (r readOnlyRepo) Save(ctx context.Context, rel string, data []byte) error {
 }
 
 func setupStorage(root, storageURL string) (repository.Repository, error) {
+	if strings.HasPrefix(storageURL, "github://") {
+		return github.New(storageURL)
+	}
 	inner, err := fs.NewFS(root)
 	if err != nil {
 		return nil, err

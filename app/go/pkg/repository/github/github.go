@@ -1,0 +1,216 @@
+package github
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/x2v0/goshell/app/go/pkg/dns"
+	"github.com/x2v0/goshell/app/go/pkg/repository"
+)
+
+// Repo — GitHub-репозиторий как источник (read-only через REST API).
+// storageURL: github://owner/repo?branch=main (branch по умолчанию: main).
+type Repo struct {
+	owner  string
+	repo   string
+	branch string
+	token  string
+	base   string
+	client *http.Client
+	mu     sync.RWMutex
+	last   time.Time
+}
+
+// ParseURL разбирает github://owner/repo?branch=main.
+func ParseURL(raw string) (owner, repo, branch string, err error) {
+	if !strings.HasPrefix(raw, "github://") {
+		return "", "", "", fmt.Errorf("github: bad scheme: %q", raw)
+	}
+	u, err := url.Parse("https://" + strings.TrimPrefix(raw, "github://"))
+	if err != nil {
+		return "", "", "", err
+	}
+	parts := strings.SplitN(strings.Trim(u.Host+u.Path, "/"), "/", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", "", "", fmt.Errorf("github: need owner/repo: %q", raw)
+	}
+	branch = u.Query().Get("branch")
+	if branch == "" {
+		branch = "main"
+	}
+	return parts[0], parts[1], branch, nil
+}
+
+// githubAPIBase — base URL API; GITHUB_API_BASE для тестов (mock).
+func githubAPIBase() string {
+	if b := os.Getenv("GITHUB_API_BASE"); b != "" {
+		return strings.TrimRight(b, "/")
+	}
+	return "https://api.github.com"
+}
+
+// New создаёт Repo. Токен — из env GITHUB_TOKEN (не query, API-02).
+func New(storageURL string) (*Repo, error) {
+	owner, repo, branch, err := ParseURL(storageURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Repo{
+		owner:  owner,
+		repo:   repo,
+		branch: branch,
+		token:  os.Getenv("GITHUB_TOKEN"),
+		base:   githubAPIBase(),
+		client: &http.Client{
+			Timeout:   30 * time.Second,
+			Transport: &http.Transport{DialContext: dns.NewDoH().DialContext},
+		},
+		last:   time.Now(),
+	}, nil
+}
+
+func (r *Repo) do(ctx context.Context, method, path string) ([]byte, int, error) {
+	_ = ctx
+	req, err := http.NewRequestWithContext(context.Background(), method, r.base+path, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "goshell")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	if r.token != "" {
+		req.Header.Set("Authorization", "Bearer "+r.token)
+	}
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return b, resp.StatusCode, nil
+}
+
+type treeResp struct {
+	Tree []struct {
+		Path string `json:"path"`
+		Type string `json:"type"`
+		Size int64  `json:"size"`
+	} `json:"tree"`
+	Message string `json:"message"`
+}
+
+func (r *Repo) tree(ctx context.Context) (*treeResp, error) {
+	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/git/trees/%s?recursive=1", r.owner, r.repo, r.branch))
+	if err != nil {
+		return nil, err
+	}
+	if code == 404 {
+		return nil, repository.ErrNotFound
+	}
+	if code != 200 {
+		return nil, fmt.Errorf("github: tree %s: %d %s", r.branch, code, strings.TrimSpace(string(body)))
+	}
+	var tr treeResp
+	if err := json.Unmarshal(body, &tr); err != nil {
+		return nil, err
+	}
+	if tr.Message != "" {
+		return nil, fmt.Errorf("github: %s", tr.Message)
+	}
+	return &tr, nil
+}
+
+func (r *Repo) List(ctx context.Context, dir string) ([]repository.Entry, error) {
+	tr, err := r.tree(ctx)
+	if err != nil {
+		return nil, err
+	}
+	prefix := strings.Trim(dir, "/")
+	if prefix != "" {
+		prefix += "/"
+	}
+	seen := map[string]bool{}
+	out := make([]repository.Entry, 0)
+	for _, t := range tr.Tree {
+		p := t.Path
+		if prefix != "" && !strings.HasPrefix(p, prefix) {
+			continue
+		}
+		rest := strings.TrimPrefix(p, prefix)
+		if rest == "" || strings.Contains(rest, "/") {
+			continue
+		}
+		if seen[rest] {
+			continue
+		}
+		seen[rest] = true
+		out = append(out, repository.Entry{
+			Path:    prefix + rest,
+			IsDir:   t.Type == "tree",
+			Size:    t.Size,
+			ModTime: r.LastModified(),
+		})
+	}
+	return out, nil
+}
+
+type contentResp struct {
+	Content  string `json:"content"`
+	Encoding string `json:"encoding"`
+	Message  string `json:"message"`
+}
+
+func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
+	p := strings.TrimPrefix(path, "/")
+	if p == "" {
+		return nil, repository.ErrNotFound
+	}
+	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s", r.owner, r.repo, p, r.branch))
+	if err != nil {
+		return nil, err
+	}
+	if code == 404 {
+		return nil, repository.ErrNotFound
+	}
+	if code != 200 {
+		return nil, fmt.Errorf("github: get %s: %d %s", p, code, strings.TrimSpace(string(body)))
+	}
+	var cr contentResp
+	if err := json.Unmarshal(body, &cr); err != nil {
+		return nil, err
+	}
+	if cr.Message != "" {
+		return nil, fmt.Errorf("github: %s", cr.Message)
+	}
+	if cr.Encoding == "base64" {
+		return base64.StdEncoding.DecodeString(strings.ReplaceAll(cr.Content, "\n", ""))
+	}
+	return []byte(cr.Content), nil
+}
+
+func (r *Repo) Save(ctx context.Context, path string, data []byte) error {
+	return repository.ErrReadOnly
+}
+
+func (r *Repo) Refresh() repository.RefreshResult {
+	return repository.RefreshResult{Success: true}
+}
+
+func (r *Repo) LastModified() time.Time {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.last
+}
+
+func (r *Repo) Close() error { return nil }
+
+var _ repository.Repository = (*Repo)(nil)

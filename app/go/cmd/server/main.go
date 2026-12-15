@@ -106,6 +106,21 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus) *
 			w.WriteHeader(http.StatusOK)
 			return
 		case http.MethodGet:
+		if path := r.URL.Query().Get("path"); path != "" {
+			data, err := repo.Get(r.Context(), path)
+			if err != nil {
+				if errors.Is(err, repository.ErrNotFound) {
+					http.NotFound(w, r)
+					return
+				}
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.WriteHeader(http.StatusOK)
+			w.Write(data)
+			return
+		}
 		dir := r.URL.Query().Get("dir")
 		entries, err := repo.List(r.Context(), dir)
 		if err != nil {
