@@ -46,8 +46,19 @@
 - `GET /api/files` — список (query `dir`); `POST /api/files` — сохранить (`path`,`content`).
   Прочие методы → **405** + `Allow: GET, POST` (SRS DAT-06).
 - `GET /api/options` — `{"root":"<alias>","mode":"ro|rw","variant":"goRO|...","version":"0.1.8","endpoints":[...]}`
+- `POST /api/files` — `requestId` **обязателен** (SRS Write intent, 400); `idemLog` (100), повтор с тем же `requestId` → из журнала; `ErrUnknownResult` → 503.
+- `GET /api/events` — **SSE** (`text/event-stream`): `?topic=a,b` (пусто = `*`), `?lastId=N` (replay из ring), `?wait=25s` — **long-polling** (200 JSON-массив / 204 по таймауту). `POST` → 405.
 - `GET /api/saf` — planned (не реализовано, 404).
 - Неизвестные `/api/*` → **404** (SRS DAT-06).
+
+## 🔔 События (`events.go`)
+
+`Bus` — in-memory шина: `subs map[string][]chan Event`, `ring` (100), `nextID`.
+- `Emit(topic, data any)` — создаёт `Event{ID, Topic, TS, Data}`, кладёт в ring, шлёт в `subs[topic]` + `subs["*"]` (дедуп каналов, неблокирующе: `select/default`).
+- `Subscribe(topics, lastID)` — подписка; `lastID > 0` → replay из ring (для `"*"` — все, для топика — по `e.Topic`). Возвращает `(ch, unsub)`.
+- **Топики** — любые строки (`file` сейчас; `log`, `build`, `repo` — без правок `Bus`). `"*"` — wildcard.
+- **Транспорт** — два представления одного `Bus`: SSE (`GET /api/events`, `?topic=&lastId=`) и long-polling (`?wait=` → 200 JSON / 204). WS — в планах (stdlib, без зависимостей).
+- `Emit("file", {"path": ...})` — на успешный `POST /api/files` (после `Save`, до `idemPut`).
 
 ## 🧩 Plugin-идеология (deepsick)
 

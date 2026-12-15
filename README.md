@@ -9,16 +9,19 @@
 
 ## 🧪 Тесты
 
-    make tests     # Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract
+    make tests     # Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + events
 
 Состав: `test-unit` (go test ×4), `test-goRO`/`test-goRW`/`test-webRO`/`test-webRW`,
 `test-ipc` (`probe_java` + `bridge_api`), `test-token` (`token_required`),
-`test-contract` (`api_contract`).
+`test-contract` (`api_contract`), `test-idem` (`write_idempotency`),
+`test-sse` (`events_sse`, UC-1), `test-events` (`events_uc`, UC-2…UC-8).
 
 ## 🔐 Безопасность
 
 - `Authorization: Bearer <token>` — **единственный** способ (query `?token=` → 401, SRS API-02).
+  Scheme case-insensitive (RFC 7235, `EqualFold`); сравнение — constant-time (`subtle.ConstantTimeCompare`).
 - Пустой `-token ""` → отказ старта (`log.Fatal`, SRS API-03).
+- `TOKEN ?= secret123` в `Makefile` — один источник для всех целей.
 - `/api/files`: `GET` (список), `POST` (сохранить); прочие методы → 405 + `Allow`.
 - Неизвестные `/api/*` → 404 (SRS DAT-06).
 - `/api/options`: `mode`, `variant`, `version`, `root` (alias, не абсолютный путь).
@@ -32,11 +35,14 @@
 - **Web demos**: `make demo-webRO` / `demo-webRW` — WebView + `/ui/*` (embed) + токен из `/`.
 - **`-root` fix**: RO-варианты читают `getExternalFilesDir()/content`.
 - **`make help`** — список целей.
+- **SSE + long-polling** (`/api/events`): `Bus` (ring 100, топики, wildcard `*`, `lastId` replay);
+  `?topic=file|log|*` (пусто = все), `?lastId=N` (400 на не-int), `?wait=25s` (long-poll: 200 JSON / 204).
+- **Идемпотентность** (`BUG-014`): `requestId` обязателен, `idemLog` (100), `ErrUnknownResult` → 503.
 - **Реестр инцидентов**: `BUGS.md` (BUG-010…019 + CFG-02).
 
 ## 📚 Документация
 
-- `ARCHITECTURE.md` — 5 уровней, package names, build tags, `variant_*.go`, API.
+- `ARCHITECTURE.md` — 5 уровней, package names, build tags, `variant_*.go`, API, `events.go` (Bus/топики/транспорт).
 - `docs/IPC-v1.md` — контракт Go ↔ Java (safblob).
 - `BUGS.md` — реестр (BUG-010…019 + CFG-02).
 - `STEPS.md`, `RESURRECT.md` — в `~/deepsick`.

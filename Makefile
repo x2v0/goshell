@@ -123,7 +123,10 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests onlytest-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)	@echo "=== go test (headless RO) ==="
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events  ## Run all (Go unit + Python integration)
+tests-web: test-webRO test-webRW  ## Run web tests only
+test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
+	@echo "=== go test (headless RO) ==="
 	@cd app/go && go test -count=1 ./cmd/server/
 	@echo "=== go test (headless RW) ==="
 	@cd app/go && go test -count=1 -tags rw ./cmd/server/
