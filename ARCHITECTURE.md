@@ -43,7 +43,8 @@
 Пустой `-token ""` → отказ старта (`log.Fatal`, SRS API-03).
 
 - `GET /api/logs` — до 500 строк журнала (in-memory ring).
-- `GET /api/files` — список (query `dir`); `POST /api/files` — сохранить (`path`,`content`).
+- `GET /api/files` — список (query `dir`); `?path=<path>` — содержимое одного файла (`repo.Get`, 404 если нет).
+  `POST /api/files` — сохранить (`path`,`content`).
   Прочие методы → **405** + `Allow: GET, POST` (SRS DAT-06).
 - `GET /api/options` — `{"root":"<alias>","mode":"ro|rw","variant":"goRO|...","version":"0.1.8","endpoints":[...]}`
 - `POST /api/files` — `requestId` **обязателен** (SRS Write intent, 400); `idemLog` (100), повтор с тем же `requestId` → из журнала; `ErrUnknownResult` → 503.
@@ -74,6 +75,26 @@
 - **Ping** — своя горутина (`30s`), pong клиента → ответ из читающей горутины.
 - **Топики / replay** — как у SSE: `?topic=a,b` (пусто = `*`), `?lastId=N`.
 - **Auth** — как REST: `Authorization: Bearer`, `?token=` → 401; `POST` → 405.
+
+## 🐙 GitHub Repository (`pkg/repository/github`) + DoH (`pkg/dns`)
+
+`Repository` — второй источник (рядом с `fs` и `safblob`). `-storage-url github://owner/repo?branch=main`.
+- **`ParseURL`** — `github://owner/repo?branch=main` (branch по умолчанию `main`).
+- **`List(ctx, dir)`** — `GET /repos/{owner}/{repo}/git/trees/{branch}?recursive=1` → фильтр по `dir`, верхний уровень.
+- **`Get(ctx, path)`** — `GET /repos/{owner}/{repo}/contents/{path}?ref={branch}` → base64 decode.
+- **`Save`** → `ErrReadOnly` (GitHub read-only; commit — в планах).
+- **Токен:** `GITHUB_TOKEN` (env). **`GITHUB_API_BASE`** — для mock (`tests/github_repo.py`).
+- **`User-Agent: goshell`** (GitHub API требует), `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Client.Timeout = 30s`, `do()` — `context.Background()`.
+- **`storage_ro.go` / `storage_rw.go`** — `github://` → `github.New` (до `fs`/`safblob`).
+- **`main.go`** — `GET /api/files?path=` → `repo.Get` (200/404), иначе `List(dir)`.
+
+### DoH (`pkg/dns`)
+
+`DoH` — DNS over HTTPS (`https://1.1.1.1/dns-query`, TCP/443). Нужен, когда UDP/53 заблокирован (мобильные сети, VPN split).
+- `DialContext` — для `http.Transport`: резолвит host через DoH, затем `net.Dialer.DialContext` по IP.
+- Кэш 5 минут (`map[string]cacheEntry`), fallback на обычный `net.Dialer` при ошибке DoH.
+- `buildQuery` / `parseA` — минимальный DNS-клиент (A-запись, без внешних пакетов).
+- Подключён в `github.go`: `Transport: &http.Transport{DialContext: dns.NewDoH().DialContext}`.
 
 ## 🧩 Plugin-идеология (deepsick)
 
