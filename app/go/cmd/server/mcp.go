@@ -266,7 +266,7 @@ func mcpResult(w http.ResponseWriter, id any, result any) {
 	json.NewEncoder(w).Encode(rpcResponse{JSONRPC: "2.0", ID: id, Result: result})
 }
 
-func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg) http.HandlerFunc {
+func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg, opts Options) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
@@ -293,6 +293,7 @@ func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github
 				},
 				"capabilities": map[string]any{
 					"tools": map[string]any{"listChanged": false},
+					"experimental": map[string]any{"goshell": opts},
 				},
 			})
 		case "tools/list":

@@ -1,5 +1,5 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options
 
 BUILD_DIR := build
 
@@ -123,8 +123,7 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write test-github-cache test-mcp test-mcp-github test-mcp-shell  ## Run all (Go unit + Python integration)
-tests-web: test-webRO test-webRW  ## Run web tests only
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write test-github-cache test-mcp test-mcp-github test-mcp-shell test-options  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests only
 test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
 	@echo "=== go test (headless RO) ==="
 	@cd app/go && go test -count=1 ./cmd/server/
@@ -334,6 +333,17 @@ test-mcp-shell: $(BUILD_DIR)/server_rw  ## MCP shell_exec: whitelist, deny, cwd,
 	@$(BUILD_DIR)/server_rw -port 8362 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server2.pid
 	@sleep 1
 	@python3 tests/mcp_shell.py 8361 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` `cat $(BUILD_DIR)/server2.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@kill `cat $(BUILD_DIR)/server2.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/server2.pid
+
+test-options: $(BUILD_DIR)/server_rw  ## Options: /api/options + server/discover (github/shell/storage) + tools/list (port 8363/8364)
+	@ps aux | awk '/[b]uild\/server_rw/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@sleep 0.3
+	@GITHUB_API_BASE=http://127.0.0.1:8360 GITHUB_TOKEN=test $(BUILD_DIR)/server_rw -port 8363 -token $(TOKEN) -gh owner/repo1 -allow-shell > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_rw -port 8364 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server2.pid
+	@sleep 1
+	@python3 tests/options_uc.py 8363 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` `cat $(BUILD_DIR)/server2.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/server2.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/server2.pid

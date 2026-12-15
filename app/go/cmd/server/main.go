@@ -9,7 +9,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"path/filepath"
 	"os"
 	"strconv"
 	"strings"
@@ -38,7 +37,7 @@ func (ringWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg) *http.ServeMux {
+func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg, opts Options) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
@@ -138,13 +137,7 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus, g
 
 	mux.HandleFunc("/api/options", auth(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"root":      filepath.Base(root),
-			"mode":      mode,
-			"variant":   variant,
-			"version":   version,
-			"endpoints": []string{"/api/logs", "/api/files", "/api/options", "/api/events", "/api/ws", "/mcp"},
-		})
+		json.NewEncoder(w).Encode(opts)
 	}))
 	mux.HandleFunc("/api/events", auth(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -230,7 +223,7 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus, g
 		http.NotFound(w, r)
 	}))
 
-	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, shCfg)))
+	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, shCfg, opts)))
 
 	setupUI(mux, token)
 
@@ -281,8 +274,9 @@ func main() {
 		log.Fatalf("GitHub init failed: %v", err)
 	}
 	shCfg := newShellCfg(*allowShell, *shellAllow, *shellTimeout, *shellMaxOut, *root)
+	opts := buildOptions(*root, *storageURL, ghRepos, shCfg)
 	bus := NewBus(100)
-	mux := setupMux(repo, *root, *token, bus, ghRepos, shCfg)
+	mux := setupMux(repo, *root, *token, bus, ghRepos, shCfg, opts)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	log.Printf("listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))

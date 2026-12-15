@@ -32,6 +32,11 @@ type Repo struct {
 	treeMu    sync.Mutex
 	treeCache *treeResp
 	treeExp   time.Time
+	rateMu     sync.Mutex
+	rateRemain int
+	rateReset  int64
+	contentMu    sync.Mutex
+	contentCache map[string]contentEntry
 }
 
 // ParseURL разбирает github://owner/repo?branch=main.
@@ -117,6 +122,7 @@ func (r *Repo) doBody(ctx context.Context, method, path string, body []byte) ([]
 		return nil, 0, err
 	}
 	defer resp.Body.Close()
+	r.recordRate(resp)
 	b, _ := io.ReadAll(resp.Body)
 	return b, resp.StatusCode, nil
 }
@@ -198,6 +204,44 @@ func (r *Repo) List(ctx context.Context, dir string) ([]repository.Entry, error)
 	return out, nil
 }
 
+type contentEntry struct {
+	data []byte
+	exp  time.Time
+}
+
+const ttlContent = 30 * time.Second
+
+func (r *Repo) recordRate(resp *http.Response) {
+	rem := resp.Header.Get("X-RateLimit-Remaining")
+	rst := resp.Header.Get("X-RateLimit-Reset")
+	if rem == "" && rst == "" {
+		return
+	}
+	r.rateMu.Lock()
+	if rem != "" {
+		var n int
+		if _, err := fmt.Sscanf(rem, "%d", &n); err == nil {
+			r.rateRemain = n
+		}
+	}
+	if rst != "" {
+		var v int64
+		if _, err := fmt.Sscanf(rst, "%d", &v); err == nil {
+			r.rateReset = v
+		}
+	}
+	r.rateMu.Unlock()
+}
+
+func (r *Repo) RateLimit() (remaining int, reset time.Time) {
+	r.rateMu.Lock()
+	defer r.rateMu.Unlock()
+	if r.rateReset > 0 {
+		reset = time.Unix(r.rateReset, 0)
+	}
+	return r.rateRemain, reset
+}
+
 type contentResp struct {
 	Content  string `json:"content"`
 	Encoding string `json:"encoding"`
@@ -210,6 +254,15 @@ func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 	if p == "" {
 		return nil, repository.ErrNotFound
 	}
+	r.contentMu.Lock()
+	if r.contentCache != nil {
+		if e, ok := r.contentCache[p]; ok && time.Now().Before(e.exp) {
+			data := append([]byte(nil), e.data...)
+			r.contentMu.Unlock()
+			return data, nil
+		}
+	}
+	r.contentMu.Unlock()
 	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s", r.owner, r.repo, p, r.branch))
 	if err != nil {
 		return nil, err
@@ -230,6 +283,12 @@ func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 	if cr.Encoding == "base64" {
 		return base64.StdEncoding.DecodeString(strings.ReplaceAll(cr.Content, "\n", ""))
 	}
+	r.contentMu.Lock()
+	if r.contentCache == nil {
+		r.contentCache = map[string]contentEntry{}
+	}
+	r.contentCache[p] = contentEntry{data: append([]byte(nil), []byte(cr.Content)...), exp: time.Now().Add(ttlContent)}
+	r.contentMu.Unlock()
 	return []byte(cr.Content), nil
 }
 
@@ -277,6 +336,9 @@ func (r *Repo) Save(ctx context.Context, path string, data []byte) error {
 	r.treeCache = nil
 	r.treeExp = time.Time{}
 	r.treeMu.Unlock()
+	r.contentMu.Lock()
+	r.contentCache = nil
+	r.contentMu.Unlock()
 	r.mu.Lock()
 	r.last = time.Now()
 	r.mu.Unlock()
