@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"path/filepath"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 	"sync"
 
 	"github.com/x2v0/goshell/app/go/pkg/repository"
@@ -133,18 +135,58 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus) *
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
+		topics := strings.Split(r.URL.Query().Get("topic"), ",")
+		if len(topics) == 1 && topics[0] == "" {
+			topics = []string{"*"}
+		}
+		var lastID int64
+		if s := r.URL.Query().Get("lastId"); s != "" {
+			v, err := strconv.ParseInt(s, 10, 64)
+			if err != nil {
+				http.Error(w, "lastId must be int64", http.StatusBadRequest)
+				return
+			}
+			lastID = v
+		}
+		if ws := r.URL.Query().Get("wait"); ws != "" {
+			sec, err := strconv.ParseFloat(ws, 64)
+			if err != nil || sec <= 0 {
+				http.Error(w, "wait must be positive number (seconds)", http.StatusBadRequest)
+				return
+			}
+			d := time.Duration(sec * float64(time.Second))
+			if d > 25*time.Second {
+				d = 25 * time.Second
+			}
+			ch, unsub := bus.Subscribe(topics, lastID)
+			defer unsub()
+			var got []Event
+			timer := time.NewTimer(d)
+			defer timer.Stop()
+		loop:
+			for {
+				select {
+				case <-r.Context().Done():
+					return
+				case <-timer.C:
+					break loop
+				case e := <-ch:
+					got = append(got, e)
+					break loop
+				}
+			}
+			if len(got) == 0 {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(got)
+			return
+		}
 		flusher, ok := w.(http.Flusher)
 		if !ok {
 			http.Error(w, "streaming unsupported", http.StatusInternalServerError)
 			return
-		}
-		topics := strings.Split(r.URL.Query().Get("topic"), ",")
-		if len(topics) == 1 && topics[0] == "" {
-			topics = []string{"file"}
-		}
-		var lastID int64
-		if s := r.URL.Query().Get("lastId"); s != "" {
-			fmt.Sscanf(s, "%d", &lastID)
 		}
 		ch, unsub := bus.Subscribe(topics, lastID)
 		defer unsub()

@@ -1,4 +1,4 @@
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events
 
 BUILD_DIR := build
 
@@ -122,8 +122,7 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests onlytest-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
-	@echo "=== go test (headless RO) ==="
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests onlytest-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)	@echo "=== go test (headless RO) ==="
 	@cd app/go && go test -count=1 ./cmd/server/
 	@echo "=== go test (headless RW) ==="
 	@cd app/go && go test -count=1 -tags rw ./cmd/server/
@@ -224,6 +223,20 @@ test-sse: $(BUILD_DIR)/server_rw  ## SSE /api/events + Emit on Save (UC-1)
 	@$(BUILD_DIR)/server_rw -port 8340 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
 	@python3 tests/events_sse.py 8340 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid
+
+test-events: $(BUILD_DIR)/server_rw  ## UC-2..UC-8: универсальные свойства Bus (replay/topic/long-poll/multi/slow/auth/ring)
+	@ps aux | awk '/[b]uild\/server_rw/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@ps aux | awk '/[b]uild\/mock_saf/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@sleep 0.3
+	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
+	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
+	@sleep 0.5
+	@$(BUILD_DIR)/server_rw -port 8341 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@python3 tests/events_uc.py 8341 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid

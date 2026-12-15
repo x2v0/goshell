@@ -37,9 +37,17 @@ func (b *Bus) Emit(topic string, data any) {
 	if len(b.ring) > b.ringMax {
 		b.ring = b.ring[len(b.ring)-b.ringMax:]
 	}
-	subs := b.subs[topic]
+	subs := append([]chan Event{}, b.subs[topic]...)
+	if topic != "*" {
+		subs = append(subs, b.subs["*"]...)
+	}
 	b.mu.Unlock()
+	seen := make(map[chan Event]bool, len(subs))
 	for _, ch := range subs {
+		if seen[ch] {
+			continue
+		}
+		seen[ch] = true
 		select {
 		case ch <- e:
 		default:
@@ -57,7 +65,8 @@ func (b *Bus) Subscribe(topics []string, lastID int64) (<-chan Event, func()) {
 		b.subs[t] = append(b.subs[t], ch)
 		if lastID > 0 {
 			for _, e := range b.ring {
-				if e.Topic == t && e.ID > lastID {
+				match := (t == "*") || (e.Topic == t)
+				if match && e.ID > lastID {
 					select {
 					case ch <- e:
 					default:
