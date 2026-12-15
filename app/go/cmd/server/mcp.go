@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"sort"
 
@@ -40,6 +41,7 @@ type toolSpec struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	InputSchema map[string]any `json:"inputSchema"`
+	Annotations map[string]any `json:"annotations,omitempty"`
 }
 
 type toolCallResult struct {
@@ -52,7 +54,7 @@ type toolContent struct {
 	Text string `json:"text"`
 }
 
-func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
+func mcpTools(ghRepos map[string]*github.Repo, shCfg *shellCfg) []toolSpec {
 	tools := []toolSpec{
 		{
 			Name:        "file_list",
@@ -229,6 +231,28 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 			},
 		)
 	}
+	if shCfg != nil && shCfg.Allow {
+		cmds := make([]string, 0, len(shCfg.AllowSet))
+		for k := range shCfg.AllowSet {
+			cmds = append(cmds, k)
+		}
+		sort.Strings(cmds)
+		tools = append(tools, toolSpec{
+			Name:        "shell_exec",
+			Description: "Run a whitelisted command (cmd, args?, cwd?, timeout?). No shell interpretation. Allowed: " + strings.Join(cmds, ", "),
+			Annotations: map[string]any{"destructiveHint": true},
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"cmd"},
+				"properties": map[string]any{
+					"cmd":     map[string]any{"type": "string"},
+					"args":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"cwd":     map[string]any{"type": "string", "description": "relative to root"},
+					"timeout": map[string]any{"type": "number", "description": "seconds (default 30, max 120)"},
+				},
+			},
+		})
+	}
 	return tools
 }
 
@@ -242,7 +266,7 @@ func mcpResult(w http.ResponseWriter, id any, result any) {
 	json.NewEncoder(w).Encode(rpcResponse{JSONRPC: "2.0", ID: id, Result: result})
 }
 
-func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo) http.HandlerFunc {
+func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
@@ -272,16 +296,16 @@ func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github
 				},
 			})
 		case "tools/list":
-			mcpResult(w, req.ID, map[string]any{"tools": mcpTools(ghRepos)})
+			mcpResult(w, req.ID, map[string]any{"tools": mcpTools(ghRepos, shCfg)})
 		case "tools/call":
-			mcpToolCall(w, r, repo, bus, ghRepos, req)
+			mcpToolCall(w, r, repo, bus, ghRepos, shCfg, req)
 		default:
 			mcpErr(w, req.ID, -32601, "method not found: "+req.Method)
 		}
 	}
 }
 
-func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, req rpcRequest) {
+func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg, req rpcRequest) {
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -593,6 +617,32 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 			return
 		}
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(rep)}}})
+	case "shell_exec":
+		var a struct {
+			Cmd     string   `json:"cmd"`
+			Args    []string `json:"args"`
+			Cwd     string   `json:"cwd"`
+			Timeout float64  `json:"timeout"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Cmd == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("cmd is required"))
+			return
+		}
+		if shCfg == nil {
+			mcpToolError(w, req.ID, fmt.Errorf("shell disabled (use -allow-shell)"))
+			return
+		}
+		var to time.Duration
+		if a.Timeout > 0 {
+			to = time.Duration(a.Timeout * float64(time.Second))
+		}
+		res, err := shellExec(ctx, shCfg, a.Cmd, a.Args, a.Cwd, to)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(res)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
 	default:
 		mcpErr(w, req.ID, -32602, "unknown tool: "+p.Name)
 	}

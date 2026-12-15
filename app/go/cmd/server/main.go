@@ -38,7 +38,7 @@ func (ringWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo) *http.ServeMux {
+func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
@@ -230,7 +230,7 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus, g
 		http.NotFound(w, r)
 	}))
 
-	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos)))
+	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, shCfg)))
 
 	setupUI(mux, token)
 
@@ -260,6 +260,10 @@ func main() {
 	storageURL := flag.String("storage-url", "", "storage URL (safblob://app/<tree>, file:///path)")
 	_ = flag.String("log-level", "info", "ignored")
 	ghList := flag.String("gh", "", "github repos (owner/repo, comma-separated)")
+	allowShell := flag.Bool("allow-shell", false, "enable shell_exec MCP tool")
+	shellAllow := flag.String("shell-allow", "", "extra allowed commands (comma-separated)")
+	shellTimeout := flag.Duration("shell-timeout", 30*time.Second, "shell_exec default timeout")
+	shellMaxOut := flag.Int("shell-max-output", 262144, "shell_exec max stdout/stderr bytes")
 	flag.Parse()
 	if *token == "" {
 		log.Fatal("token is required (SRS API-03)")
@@ -276,8 +280,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("GitHub init failed: %v", err)
 	}
+	shCfg := newShellCfg(*allowShell, *shellAllow, *shellTimeout, *shellMaxOut, *root)
 	bus := NewBus(100)
-	mux := setupMux(repo, *root, *token, bus, ghRepos)
+	mux := setupMux(repo, *root, *token, bus, ghRepos, shCfg)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	log.Printf("listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
