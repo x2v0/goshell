@@ -163,13 +163,13 @@ Java принимает `LIST` без rel как корень. См. DAT-01.
 **Причина:** `main.go` `auth`:
 `if token == "" { h(w, r); return }` — проверка отключена.
 
-**Тест:** нужен (PENDING-TEST): старт с пустым токеном → Blocked / отказ,
-отсутствие активного listener. См. API-03.
+**Тест (в репо, RED):** `tests/token_required.py` — на `a8eeaab` сервер
+стартует с пустым токеном (FAIL). GREEN: `log.Fatal`, exit != 0.
 
-**Фикс:** отказ старта при пустом токене (или явный режим с предупреждением).
+**Фикс:** `log.Fatal("token is required (SRS API-03)")` после `flag.Parse()` в `main()`.
 См. API-03.
 
-**Статус:** открыт (PENDING-TEST, code-derived).
+**Статус:** фикс (v0.1.6), GREEN (token_required.py).
 
 ## BUG-016: не-POST → List; `/api/saf` нет; options без mode
 

@@ -1,4 +1,4 @@
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token
 
 BUILD_DIR := build
 
@@ -119,8 +119,7 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc  ## Run all (Go unit + Python integration)
-tests-web: test-webRO test-webRW  ## Run web tests only
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests only
 
 test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
 	@echo "=== go test (headless RO) ==="
@@ -191,3 +190,6 @@ test-ipc:  ## Run IPC v1 RED tests (probe_java + bridge_api, BUG-010..013)
 	@python3 tests/probe_java.py
 	@echo "=== bridge_api (Go safblob + Java handleLocal) ==="
 	@python3 tests/bridge_api.py
+
+test-token:  ## BUG-015: пустой token -> отказ старта (SRS API-03)
+	@python3 tests/token_required.py

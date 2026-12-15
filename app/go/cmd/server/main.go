@@ -113,6 +113,9 @@ func main() {
 	storageURL := flag.String("storage-url", "", "storage URL (safblob://app/<tree>, file:///path)")
 	_ = flag.String("log-level", "info", "ignored")
 	flag.Parse()
+	if *token == "" {
+		log.Fatal("token is required (SRS API-03)")
+	}
 
 	log.SetOutput(io.MultiWriter(os.Stdout, ringWriter{}))
 
