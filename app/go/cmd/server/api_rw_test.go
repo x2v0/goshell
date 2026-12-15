@@ -11,7 +11,7 @@ func TestFilesPostRW(t *testing.T) {
 	srv := newTestServer(t)
 	code, body := doReq(t, "POST", srv.URL+"/api/files", map[string]string{
 		"Authorization": "Bearer " + testToken,
-	}, `{"path":"x.md","content":"hi"}`)
+	}, `{"path":"x.md","content":"hi","requestId":"rw-1"}`)
 	if code != 200 {
 		t.Fatalf("expected 200, got %d: %s", code, body)
 	}

@@ -67,21 +67,38 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 		switch r.Method {
 		case http.MethodPost:
 			var body struct {
-				Path    string `json:"path"`
-				Content string `json:"content"`
+				Path      string `json:"path"`
+				Content   string `json:"content"`
+				RequestID string `json:"requestId"`
 			}
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			if err := repo.Save(r.Context(), body.Path, []byte(body.Content)); err != nil {
+			if body.RequestID == "" {
+				http.Error(w, "requestId is required (SRS Write intent)", http.StatusBadRequest)
+				return
+			}
+			if prev, ok := idemGet(body.RequestID); ok {
+				w.WriteHeader(prev.status)
+				w.Write([]byte(prev.body))
+				return
+			}
+			err := repo.Save(r.Context(), body.Path, []byte(body.Content))
+			if err != nil {
 				if errors.Is(err, repository.ErrReadOnly) {
+					idemPut(body.RequestID, idemResult{http.StatusMethodNotAllowed, "read-only repository\n"})
 					http.Error(w, "read-only repository", http.StatusMethodNotAllowed)
+					return
+				}
+				if errors.Is(err, repository.ErrUnknownResult) {
+					http.Error(w, "unknown result — retry with the same requestId", http.StatusServiceUnavailable)
 					return
 				}
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
+			idemPut(body.RequestID, idemResult{http.StatusOK, ""})
 			w.WriteHeader(http.StatusOK)
 			return
 		case http.MethodGet:

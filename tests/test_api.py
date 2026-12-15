@@ -45,12 +45,12 @@ import os
 if os.environ.get("EXPECT_RO") == "1":
     check("RO: POST /api/files -> 405", f"{BASE}/api/files", method="POST",
           headers={"Authorization": f"Bearer {TOKEN}"},
-          data={"path": "should_not_exist.md", "content": "hi"},
+          data={"path": "should_not_exist.md", "content": "hi", "requestId": "api-ro-1"},
           expected=405)
 else:
     check("RW: POST /api/files -> 200", f"{BASE}/api/files", method="POST",
           headers={"Authorization": f"Bearer {TOKEN}"},
-          data={"path": "test_write.md", "content": "hello"},
+          data={"path": "test_write.md", "content": "hello", "requestId": "api-rw-1"},
           expected=200)
 if os.environ.get("EXPECT_WEB") == "1":
     body = check("WEB: GET / (200)", f"{BASE}/")

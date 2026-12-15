@@ -148,13 +148,16 @@ Java принимает `LIST` без rel как корень. См. DAT-01.
 `err := fn(); if err == nil { return nil }; c.closeLocked(); ... return fn()`
 Повтор без сверки результата по ID (WRT-06).
 
-**Тест:** нужен (PENDING-TEST): оборвать соединение после WRITE, переподключиться,
-проверить число закоммиченных ревизий.
+**Тест (в репо):** `tests/write_idempotency.py` — 5 PASS (POST без requestId → 400;
+POST с requestId → 200; повтор с тем же → 200 из журнала; новый → 200;
+файл один — не дублируется). GREEN: requestId + журнал (100).
 
-**Фикс:** request ID + сверка перед повтором; статус «результат неизвестен»
-блокирует слепой повтор. См. WRT-06.
+**Фикс:** `main.go` — `requestId` (обязательный, SRS Write intent) + `idemLog` (100)
++ `ErrUnknownResult` → 503; `idempotency.go` (idemGet/idemPut); `safblob.go`
+`Save` → `withConn` (retry идемпотентно); `mock_saf` LIST из files;
+`Makefile` test-idem. См. WRT-06.
 
-**Статус:** открыт (PENDING-TEST, code-derived).
+**Статус:** фикс (v0.1.8), GREEN (write_idempotency.py).
 
 ## BUG-015: пустой token отключает auth
 

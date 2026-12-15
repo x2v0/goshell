@@ -88,8 +88,10 @@ func handle(c net.Conn) {
 		switch op {
 		case "LIST":
 			mu.Lock()
-			fmt.Fprintf(w, "OK 1\n")
-			fmt.Fprintf(w, "test.md\t5\t0\t0\n")
+			fmt.Fprintf(w, "OK %d\n", len(files))
+			for name, data := range files {
+				fmt.Fprintf(w, "%s\t%d\t0\t0\n", name, len(data))
+			}
 			w.Flush()
 			mu.Unlock()
 		case "READ":

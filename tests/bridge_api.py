@@ -158,7 +158,7 @@ with tempfile.TemporaryDirectory(prefix="bridge-api-") as td:
 
         # --- POST 3 файла ---
         for fn in ["ok.md", "two words.md", "т.md"]:
-            c, b = req("/api/files", {"path": fn, "content": "abc"})
+            c, b = req("/api/files", {"path": fn, "content": "abc", "requestId": "bridge-" + fn})
             print(f"POST {fn} -> {c}")
         # --- BUG-012: GET after -> 5 (сейчас 7) ---
         code, body = req("/api/files?dir=/")

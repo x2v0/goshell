@@ -24,6 +24,7 @@ var (
 	ErrNotFound = errors.New("repository: not found")
 	ErrReadOnly = errors.New("repository: read-only")
 	ErrIncomplete = errors.New("repository: incomplete")
+	ErrUnknownResult = errors.New("repository: unknown result")
 )
 
 type Repository interface {
