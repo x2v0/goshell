@@ -32,6 +32,7 @@ type Repo struct {
 	treeMu    sync.Mutex
 	treeCache *treeResp
 	treeExp   time.Time
+	treeETag  string
 	rateMu     sync.Mutex
 	rateRemain int
 	rateReset  int64
@@ -124,6 +125,32 @@ func (r *Repo) doBody(ctx context.Context, method, path string, body []byte) ([]
 	return b, resp.StatusCode, nil
 }
 
+func (r *Repo) doETag(ctx context.Context, method, path, etag string) ([]byte, int, string, error) {
+	_ = ctx
+	req, err := http.NewRequestWithContext(context.Background(), method, r.base+path, nil)
+	if err != nil {
+		return nil, 0, "", err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "goshell")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	if etag != "" {
+		req.Header.Set("If-None-Match", etag)
+	}
+	if r.token != "" {
+		req.Header.Set("Authorization", "Bearer "+r.token)
+	}
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return nil, 0, "", err
+	}
+	defer resp.Body.Close()
+	r.recordRate(resp)
+	ne := resp.Header.Get("ETag")
+	b, _ := io.ReadAll(resp.Body)
+	return b, resp.StatusCode, ne, nil
+}
+
 type treeResp struct {
 	Tree []struct {
 		Path string `json:"path"`
@@ -175,9 +202,22 @@ func (r *Repo) tree(ctx context.Context) (*treeResp, error) {
 	if err := r.ensureBranch(ctx); err != nil {
 		return nil, err
 	}
-	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/git/trees/%s?recursive=1", r.owner, r.repo, r.branch))
+	r.treeMu.Lock()
+	etag := r.treeETag
+	cached := r.treeCache
+	r.treeMu.Unlock()
+	body, code, ne, err := r.doETag(ctx, "GET", fmt.Sprintf("/repos/%s/%s/git/trees/%s?recursive=1", r.owner, r.repo, r.branch), etag)
 	if err != nil {
 		return nil, err
+	}
+	if code == 304 && cached != nil {
+		r.treeMu.Lock()
+		r.treeExp = time.Now().Add(ttlTree)
+		if ne != "" {
+			r.treeETag = ne
+		}
+		r.treeMu.Unlock()
+		return cached, nil
 	}
 	if code == 404 {
 		return nil, repository.ErrNotFound
@@ -195,6 +235,9 @@ func (r *Repo) tree(ctx context.Context) (*treeResp, error) {
 	r.treeMu.Lock()
 	r.treeCache = &tr
 	r.treeExp = time.Now().Add(ttlTree)
+	if ne != "" {
+		r.treeETag = ne
+	}
 	r.treeMu.Unlock()
 	return &tr, nil
 }
@@ -234,6 +277,7 @@ func (r *Repo) List(ctx context.Context, dir string) ([]repository.Entry, error)
 }
 
 type contentEntry struct {
+	etag string
 	data []byte
 	exp  time.Time
 }
