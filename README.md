@@ -22,14 +22,16 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 
 ## 🧪 Тесты
 
-    make tests     # 13 целей: Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + sse + events + ws + github (mock)
-    make test-github-real  # GitHub: реальный x2v0/goshell (сеть, DoH — без VPN)
+    make tests     # 15 целей: Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + sse + events + ws + github + github-write + github-cache (mock)
+    make test-github-real        # GitHub read: x2v0/goshell (сеть, DoH — без VPN)
+    make test-github-write-real  # GitHub write: commit в ветку goshell-test (сеть, GITHUB_TOKEN)
 
 Состав: `test-unit` (go test ×4), `test-goRO`/`test-goRW`/`test-webRO`/`test-webRW`,
 `test-ipc` (`probe_java` + `bridge_api`), `test-token` (`token_required`),
 `test-contract` (`api_contract`), `test-idem` (`write_idempotency`),
 `test-sse` (`events_sse`, UC-1), `test-events` (`events_uc`, UC-2…UC-8),
-`test-ws` (`ws_uc`, UC-WS-1…15), `test-github` (`github_repo`, mock API).
+`test-ws` (`ws_uc`, UC-WS-1…15), `test-github` (`github_repo`, mock API),
+`test-github-write` (`github_write`, mock PUT), `test-github-cache` (`github_cache`, TTL 60s).
 `test-github-real` (`github_goshell`, реальный x2v0/goshell, сеть) — вне `tests:`.
 
 Критерий Хиппа: любая ошибка → тест (RED→GREEN). Реестр — `BUGS.md` (BUG-010…019 + CFG-02).
@@ -77,7 +79,9 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 - **Источник:** `-storage-url github://owner/repo?branch=main` (read-only через REST API).
 - **`List(dir)`** — `GET /repos/{owner}/{repo}/git/trees/{branch}?recursive=1` → плоский список по `dir`.
 - **`Get(path)`** — `GET /repos/{owner}/{repo}/contents/{path}?ref={branch}` → base64 decode.
-- **`Save`** → `ErrReadOnly` (`POST /api/files` → 405).
+- **`Save`** → commit: `GET sha` (если файл есть) → `PUT /contents/{path}` (base64, `sha` для существующего, `branch`).
+  Без `GITHUB_TOKEN` → `ErrReadOnly` (405). 409 → `ErrUnknownResult` (503). **RO** (`goRO`) → `readOnlyRepo{gh}` → 405.
+- **Кэш `tree`** — TTL 60s (`treeMu`/`treeCache`/`treeExp`); `List`/`Get` из кэша; `Refresh`/`Save` инвалидируют.
 - **Токен:** `GITHUB_TOKEN` (env, не query — API-02). **`GITHUB_API_BASE`** — для mock-тестов.
 - **`User-Agent: goshell`** — GitHub API требует. **Таймаут** 30s, `context.Background()` в `do()`.
 - **DoH** (`pkg/dns`): резолв через `https://1.1.1.1/dns-query` (TCP/443 — тот же канал, что HTTPS).
@@ -116,7 +120,8 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
   `?topic=file|log|*` (пусто = все), `?lastId=N` (400 на не-int), `?wait=25s` (long-poll: 200 JSON / 204).
 - **Идемпотентность** (`BUG-014`): `requestId` обязателен, `idemLog` (100), `ErrUnknownResult` → 503.
 - **WebSocket** (`/api/ws`, stdlib, zero deps): UC-WS-1…15 зелёные.
-- **GitHub Repository** (read-only) + **DoH** (без VPN): `test-github` (mock, 10 PASS), `test-github-real` (x2v0/goshell, 8 PASS).
+- **GitHub Repository** (read + write commit) + **DoH** (без VPN) + **кэш tree** (TTL 60s):
+  `test-github` (10 PASS), `test-github-write` (9 PASS), `test-github-cache` (9 PASS), `test-github-real` (8 PASS), `test-github-write-real` (3 PASS).
 - **Реестр инцидентов**: `BUGS.md` (BUG-010…019 + CFG-02).
 
 ## 🧩 Философия

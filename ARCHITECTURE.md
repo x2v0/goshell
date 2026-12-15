@@ -82,10 +82,13 @@
 - **`ParseURL`** — `github://owner/repo?branch=main` (branch по умолчанию `main`).
 - **`List(ctx, dir)`** — `GET /repos/{owner}/{repo}/git/trees/{branch}?recursive=1` → фильтр по `dir`, верхний уровень.
 - **`Get(ctx, path)`** — `GET /repos/{owner}/{repo}/contents/{path}?ref={branch}` → base64 decode.
-- **`Save`** → `ErrReadOnly` (GitHub read-only; commit — в планах).
+- **`Save(ctx, path, data)`** → commit: `GET /contents/{path}?ref={branch}` (sha, если есть; 404 → новый) → `PUT /contents/{path}` (`{message, content: base64, branch, sha?}`).
+  Без `GITHUB_TOKEN` → `ErrReadOnly`. 409 → `ErrUnknownResult`. Ошибка → `github: put ...`.
+- **Кэш `tree`** — TTL 60s (`treeMu`, `treeCache`, `treeExp`, `ttlTree`). `tree()` берёт из кэша, иначе fetch + сохранить.
+  `Refresh()` и `Save()` инвалидируют (`treeCache = nil`, `treeExp = zero`).
 - **Токен:** `GITHUB_TOKEN` (env). **`GITHUB_API_BASE`** — для mock (`tests/github_repo.py`).
 - **`User-Agent: goshell`** (GitHub API требует), `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Client.Timeout = 30s`, `do()` — `context.Background()`.
-- **`storage_ro.go` / `storage_rw.go`** — `github://` → `github.New` (до `fs`/`safblob`).
+- **`storage_ro.go` / `storage_rw.go`** — `github://` → `github.New` (до `fs`/`safblob`); в `ro` — обёрнут в `readOnlyRepo{gh}` (goRO не пишет в GitHub).
 - **`main.go`** — `GET /api/files?path=` → `repo.Get` (200/404), иначе `List(dir)`.
 
 ### DoH (`pkg/dns`)
