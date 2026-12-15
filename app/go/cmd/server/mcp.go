@@ -137,6 +137,96 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 					},
 				},
 			},
+			toolSpec{
+				Name:        "gh_issue_list",
+				Description: "List GitHub issues (state?, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"state": map[string]any{"type": "string", "description": "open|closed|all"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_issue_create",
+				Description: "Create a GitHub issue (title, body?, labels?, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"required": []string{"title"},
+					"properties": map[string]any{
+						"title": map[string]any{"type": "string"},
+						"body": map[string]any{"type": "string"},
+						"labels": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_pr_list",
+				Description: "List GitHub pull requests (state?, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"state": map[string]any{"type": "string", "description": "open|closed|all"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_pr_create",
+				Description: "Create a GitHub pull request (title, head, base?, body?, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"required": []string{"title", "head"},
+					"properties": map[string]any{
+						"title": map[string]any{"type": "string"},
+						"head": map[string]any{"type": "string"},
+						"base": map[string]any{"type": "string"},
+						"body": map[string]any{"type": "string"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_search_code",
+				Description: "Search code in a GitHub repo (q, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"required": []string{"q"},
+					"properties": map[string]any{
+						"q": map[string]any{"type": "string"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_graphql",
+				Description: "Run a GitHub GraphQL query (query, variables?, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"required": []string{"query"},
+					"properties": map[string]any{
+						"query": map[string]any{"type": "string"},
+						"variables": map[string]any{"type": "object"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_raw",
+				Description: "Raw GitHub REST call (method, path, body?, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"required": []string{"method", "path"},
+					"properties": map[string]any{
+						"method": map[string]any{"type": "string"},
+						"path": map[string]any{"type": "string"},
+						"body": map[string]any{"type": "string"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
 		)
 	}
 	return tools
@@ -343,6 +433,166 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 			idemPut(a.RequestID, idemResult{http.StatusOK, ""})
 		}
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok"}}})
+
+	case "gh_issue_list":
+		var a struct {
+			State string `json:"state"`
+			Repo  string `json:"repo"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		issues, err := gh.ListIssues(ctx, a.State)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(issues)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_issue_create":
+		var a struct {
+			Title  string   `json:"title"`
+			Body   string   `json:"body"`
+			Labels []string `json:"labels"`
+			Repo   string   `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Title == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("title is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		is, err := gh.CreateIssue(ctx, a.Title, a.Body, a.Labels)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(is)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_pr_list":
+		var a struct {
+			State string `json:"state"`
+			Repo  string `json:"repo"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		prs, err := gh.ListPRs(ctx, a.State)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(prs)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_pr_create":
+		var a struct {
+			Title string `json:"title"`
+			Head  string `json:"head"`
+			Base  string `json:"base"`
+			Body  string `json:"body"`
+			Repo  string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Title == "" || a.Head == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("title, head are required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		pr, err := gh.CreatePR(ctx, a.Title, a.Head, a.Base, a.Body)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(pr)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_search_code":
+		var a struct {
+			Q    string `json:"q"`
+			Repo string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Q == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("q is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		sr, err := gh.SearchCode(ctx, a.Q)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(sr)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_graphql":
+		var a struct {
+			Query     string         `json:"query"`
+			Variables map[string]any `json:"variables"`
+			Repo      string         `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Query == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("query is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		data, err := gh.GraphQL(ctx, a.Query, a.Variables)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(data)}}})
+	case "gh_raw":
+		var a struct {
+			Method string `json:"method"`
+			Path   string `json:"path"`
+			Body   string `json:"body"`
+			Repo   string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Method == "" || a.Path == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("method, path are required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		var bodyBytes []byte
+		if a.Body != "" {
+			bodyBytes = []byte(a.Body)
+		}
+		rep, code, err := gh.Raw(ctx, a.Method, a.Path, bodyBytes)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		if code >= 400 {
+			mcpToolError(w, req.ID, fmt.Errorf("gh_raw: %d %s", code, strings.TrimSpace(string(rep))))
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(rep)}}})
 	default:
 		mcpErr(w, req.ID, -32602, "unknown tool: "+p.Name)
 	}

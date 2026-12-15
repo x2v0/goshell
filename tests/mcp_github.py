@@ -46,6 +46,28 @@ class MockGitHub(BaseHTTPRequestHandler):
                                  "encoding": "base64", "sha": "s-" + p})
                 return
             self._json(404, {"message": "Not Found"}); return
+        if "/issues" in self.path:
+            self._json(200, [{"number": 1, "title": "bug", "state": "open", "body": "b", "html_url": "u1"}])
+            return
+        if "/pulls" in self.path:
+            self._json(200, [{"number": 2, "title": "pr", "state": "open", "html_url": "u2"}])
+            return
+        if "/search/code" in self.path:
+            self._json(200, {"total_count": 1, "items": [{"name": "main.go", "path": "main.go", "html_url": "u3"}]})
+            return
+        self._json(404, {"message": "Not Found"})
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(n) or b"{}")
+        if "/issues" in self.path:
+            self._json(201, {"number": 10, "title": body.get("title", ""), "state": "open", "body": body.get("body", ""), "html_url": "u10"})
+            return
+        if "/pulls" in self.path:
+            self._json(201, {"number": 20, "title": body.get("title", ""), "state": "open", "html_url": "u20"})
+            return
+        if "/graphql" in self.path:
+            self._json(200, {"data": {"viewer": {"login": "x2v0"}}})
+            return
         self._json(404, {"message": "Not Found"})
     def do_PUT(self):
         n = int(self.headers.get("Content-Length", "0"))
@@ -87,7 +109,7 @@ start_mock()
 # 1. tools/list -> 6
 code, resp = rpc("tools/list", req_id=1)
 names = [t["name"] for t in resp["result"]["tools"]]
-expect(len(names) == 6, "tools/list: 6 инструментов (%r)" % (names,))
+expect(len(names) == 13, "tools/list: 13 инструментов (%r)" % (names,))
 expect("github_list" in names and "github_read" in names and "github_write" in names,
        "tools/list: github_* есть")
 
@@ -118,5 +140,42 @@ expect(r["content"][0]["text"] == "ok", "github_write requestId ok")
 r = tool("github_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi", "requestId": "ghm-1"}, 7)
 expect("idempotent replay" in r["content"][0]["text"], "github_write replay -> idempotent")
 expect(len(PUTS) == 2, "PUT вызван 2 раза (replay не PUT)")
+
+# --- gh_* (issue/pr/search/graphql/raw) ---
+expect("gh_issue_list" in names and "gh_pr_list" in names and "gh_search_code" in names
+       and "gh_graphql" in names and "gh_raw" in names, "tools/list: gh_* есть")
+
+r = tool("gh_issue_list", {"repo": "owner/repo1"}, 8)
+expect(not r.get("isError"), "gh_issue_list -> ok")
+issues = json.loads(r["content"][0]["text"])
+expect(issues[0]["number"] == 1 and issues[0]["title"] == "bug", "gh_issue_list: issue #1 bug")
+
+r = tool("gh_issue_create", {"repo": "owner/repo1", "title": "new bug", "body": "desc"}, 9)
+expect(not r.get("isError"), "gh_issue_create -> ok")
+is_ = json.loads(r["content"][0]["text"])
+expect(is_["title"] == "new bug", "gh_issue_create: title")
+
+r = tool("gh_pr_list", {"repo": "owner/repo2"}, 10)
+expect(not r.get("isError"), "gh_pr_list -> ok")
+prs = json.loads(r["content"][0]["text"])
+expect(prs[0]["number"] == 2, "gh_pr_list: pr #2")
+
+r = tool("gh_pr_create", {"repo": "owner/repo1", "title": "my pr", "head": "feat", "base": "main"}, 11)
+expect(not r.get("isError"), "gh_pr_create -> ok")
+pr = json.loads(r["content"][0]["text"])
+expect(pr["title"] == "my pr", "gh_pr_create: title")
+
+r = tool("gh_search_code", {"repo": "owner/repo1", "q": "func main"}, 12)
+expect(not r.get("isError"), "gh_search_code -> ok")
+sr = json.loads(r["content"][0]["text"])
+expect(sr["total_count"] == 1 and sr["items"][0]["name"] == "main.go", "gh_search_code: main.go")
+
+r = tool("gh_graphql", {"repo": "owner/repo1", "query": "{ viewer { login } }"}, 13)
+expect(not r.get("isError"), "gh_graphql -> ok")
+expect("x2v0" in r["content"][0]["text"], "gh_graphql: viewer x2v0")
+
+r = tool("gh_raw", {"repo": "owner/repo1", "method": "GET", "path": "/repos/owner/repo1/issues"}, 14)
+expect(not r.get("isError"), "gh_raw -> ok")
+expect("bug" in r["content"][0]["text"], "gh_raw: issues body")
 
 print("=== MCP_GITHUB: ALL PASSED ===")
