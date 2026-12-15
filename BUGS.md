@@ -259,10 +259,10 @@ Android указывает метод в публичном API с уровня 
 **Причина:** `ServerService.java` `startServer()`:
 `logv("server started pid=" + process.pid());` — необязательный вызов.
 
-**Тест:** нужен (PENDING-DEVICE): DEX-инспекция + старт на API 26/34/36
-(4 и 16 КБ). См. CFG-02.
+**Тест:** PENDING-DEVICE — DEX-инспекция (нет вызова process.pid()),
+старт на API 26/34/36 (4 и 16 КБ). См. CFG-02.
 
-**Фикс:** удалить `process.pid()` из лога (или заменить на `Process`-независимый
-идентификатор). См. CFG-02.
+**Фикс:** `process.pid()` удалён; `logv("server started")` — без PID.
+См. CFG-02.
 
-**Статус:** открыт (PENDING-DEVICE, code-derived).
+**Статус:** фикс (v0.1.8), PENDING-DEVICE (DEX + API 26/34/36).

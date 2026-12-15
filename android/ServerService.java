@@ -115,7 +115,7 @@ public class ServerService extends Service {
             );
             pb.redirectErrorStream(true);
             process = pb.start();
-            logv("server started pid=" + process.pid());
+            logv("server started");
             final Process p = process;
             logThread = new Thread(() -> {
                 StringBuilder sb = new StringBuilder();
