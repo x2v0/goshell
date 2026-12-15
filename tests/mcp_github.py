@@ -34,9 +34,13 @@ class MockGitHub(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(b)))
+        self.send_header("X-RateLimit-Remaining", "4999")
+        self.send_header("X-RateLimit-Reset", "1797369000")
         self.end_headers()
         self.wfile.write(b)
     def do_GET(self):
+        if "/repos/" in self.path and "/git/" not in self.path and "/contents/" not in self.path and "/issues" not in self.path and "/pulls" not in self.path:
+            self._json(200, {"default_branch": "main"}); return
         if "/git/trees/" in self.path:
             self._json(200, TREE); return
         if "/contents/" in self.path:
@@ -109,7 +113,7 @@ start_mock()
 # 1. tools/list -> 6
 code, resp = rpc("tools/list", req_id=1)
 names = [t["name"] for t in resp["result"]["tools"]]
-expect(len(names) == 13, "tools/list: 13 инструментов (%r)" % (names,))
+expect(len(names) == 14, "tools/list: 14 инструментов (%r)" % (names,))
 expect("gh_list" in names and "gh_read" in names and "gh_write" in names,
        "tools/list: gh_* (list/read/write) есть")
 
@@ -177,5 +181,15 @@ expect("x2v0" in r["content"][0]["text"], "gh_graphql: viewer x2v0")
 r = tool("gh_raw", {"repo": "owner/repo1", "method": "GET", "path": "/repos/owner/repo1/issues"}, 14)
 expect(not r.get("isError"), "gh_raw -> ok")
 expect("bug" in r["content"][0]["text"], "gh_raw: issues body")
+
+# --- gh_rate (rate-limit headers) ---
+r = tool("gh_rate", {"repo": "owner/repo1"}, 15)
+expect(not r.get("isError"), "gh_rate -> ok")
+rl = json.loads(r["content"][0]["text"])
+expect(rl.get("remaining") == 4999, "gh_rate: remaining=4999 (%r)" % (rl,))
+expect("reset" in rl, "gh_rate: reset есть")
+
+# --- GH-27: default_branch (без ?branch= -> GET /repos/owner/repo1) ---
+expect("gh_rate" in names, "tools/list: gh_rate есть")
 
 print("=== MCP_GITHUB: ALL PASSED ===")

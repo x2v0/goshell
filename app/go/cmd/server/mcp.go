@@ -229,6 +229,16 @@ func mcpTools(ghRepos map[string]*github.Repo, shCfg *shellCfg) []toolSpec {
 					},
 				},
 			},
+			toolSpec{
+				Name:        "gh_rate",
+				Description: "GitHub rate limit (remaining, reset) — last X-RateLimit-* headers.",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
 		)
 	}
 	if shCfg != nil && shCfg.Allow {
@@ -643,6 +653,25 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 			return
 		}
 		b, _ := json.Marshal(res)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_rate":
+		var a struct {
+			Repo string `json:"repo"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		rem, reset := gh.RateLimit()
+		out := map[string]any{"remaining": rem}
+		if !reset.IsZero() {
+			out["reset"] = reset.UTC().Format(time.RFC3339)
+		}
+		b, _ := json.Marshal(out)
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
 	default:
 		mcpErr(w, req.ID, -32602, "unknown tool: "+p.Name)

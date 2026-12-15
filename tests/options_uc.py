@@ -61,7 +61,7 @@ if "storage" in exp:
 # 3. tools/list -> 15 (3 file_* + 10 gh_* + shell_exec)
 code, resp = rpc(RPC, "tools/list", req_id=2)
 names = [t["name"] for t in resp["result"]["tools"]]
-expect(len(names) == 14, "tools/list: 14 инструментов (%r)" % (names,))
+expect(len(names) == 15, "tools/list: 15 инструментов (%r)" % (names,))
 expect("shell_exec" in names and "gh_list" in names, "tools/list: shell_exec + gh_*")
 
 # 4. без -gh/-allow-shell: /api/options без github/shell, tools/list = 3

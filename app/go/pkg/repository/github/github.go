@@ -53,9 +53,6 @@ func ParseURL(raw string) (owner, repo, branch string, err error) {
 		return "", "", "", fmt.Errorf("github: need owner/repo: %q", raw)
 	}
 	branch = u.Query().Get("branch")
-	if branch == "" {
-		branch = "main"
-	}
 	return parts[0], parts[1], branch, nil
 }
 
@@ -136,6 +133,35 @@ type treeResp struct {
 	Message string `json:"message"`
 }
 
+func (r *Repo) ensureBranch(ctx context.Context) error {
+	r.mu.RLock()
+	b := r.branch
+	r.mu.RUnlock()
+	if b != "" {
+		return nil
+	}
+	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s", r.owner, r.repo))
+	if err != nil {
+		return err
+	}
+	if code != 200 {
+		return fmt.Errorf("github: repo %s/%s: %d %s", r.owner, r.repo, code, strings.TrimSpace(string(body)))
+	}
+	var info struct {
+		DefaultBranch string `json:"default_branch"`
+	}
+	if err := json.Unmarshal(body, &info); err != nil {
+		return err
+	}
+	if info.DefaultBranch == "" {
+		info.DefaultBranch = "main"
+	}
+	r.mu.Lock()
+	r.branch = info.DefaultBranch
+	r.mu.Unlock()
+	return nil
+}
+
 const ttlTree = 60 * time.Second
 
 func (r *Repo) tree(ctx context.Context) (*treeResp, error) {
@@ -146,6 +172,9 @@ func (r *Repo) tree(ctx context.Context) (*treeResp, error) {
 		return tr, nil
 	}
 	r.treeMu.Unlock()
+	if err := r.ensureBranch(ctx); err != nil {
+		return nil, err
+	}
 	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/git/trees/%s?recursive=1", r.owner, r.repo, r.branch))
 	if err != nil {
 		return nil, err
@@ -263,6 +292,9 @@ func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 		}
 	}
 	r.contentMu.Unlock()
+	if err := r.ensureBranch(ctx); err != nil {
+		return nil, err
+	}
 	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s", r.owner, r.repo, p, r.branch))
 	if err != nil {
 		return nil, err
@@ -295,6 +327,9 @@ func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 func (r *Repo) Save(ctx context.Context, path string, data []byte) error {
 	if r.token == "" {
 		return repository.ErrReadOnly
+	}
+	if err := r.ensureBranch(ctx); err != nil {
+		return err
 	}
 	p := strings.TrimPrefix(path, "/")
 	if p == "" {
