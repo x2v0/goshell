@@ -9,7 +9,10 @@ import (
 	"net/http"
 	"strings"
 
+	"sort"
+
 	"github.com/x2v0/goshell/app/go/pkg/repository"
+	"github.com/x2v0/goshell/app/go/pkg/repository/github"
 )
 
 const mcpProtocolVersion = "2026-07-28"
@@ -49,8 +52,8 @@ type toolContent struct {
 	Text string `json:"text"`
 }
 
-func mcpTools() []toolSpec {
-	return []toolSpec{
+func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
+	tools := []toolSpec{
 		{
 			Name:        "file_list",
 			Description: "List files in a directory (optional dir).",
@@ -86,6 +89,57 @@ func mcpTools() []toolSpec {
 			},
 		},
 	}
+	if len(ghRepos) > 0 {
+		repos := make([]string, 0, len(ghRepos))
+		for k := range ghRepos {
+			repos = append(repos, k)
+		}
+		sort.Strings(repos)
+		repoDesc := "GitHub repo (owner/repo). Available: " + strings.Join(repos, ", ")
+		if len(repos) == 1 {
+			repoDesc += ". Optional (default: the only one)."
+		}
+		tools = append(tools,
+			toolSpec{
+				Name:        "github_list",
+				Description: "List files in a GitHub repo (dir?, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"dir":  map[string]any{"type": "string"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "github_read",
+				Description: "Read a file from GitHub (path, repo?).",
+				InputSchema: map[string]any{
+					"type":     "object",
+					"required": []string{"path"},
+					"properties": map[string]any{
+						"path": map[string]any{"type": "string"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "github_write",
+				Description: "Commit a file to GitHub (path, content, requestId?, repo?).",
+				InputSchema: map[string]any{
+					"type":     "object",
+					"required": []string{"path", "content"},
+					"properties": map[string]any{
+						"path":      map[string]any{"type": "string"},
+						"content":   map[string]any{"type": "string"},
+						"requestId": map[string]any{"type": "string"},
+						"repo":      map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+		)
+	}
+	return tools
 }
 
 func mcpErr(w http.ResponseWriter, id any, code int, msg string) {
@@ -98,7 +152,7 @@ func mcpResult(w http.ResponseWriter, id any, result any) {
 	json.NewEncoder(w).Encode(rpcResponse{JSONRPC: "2.0", ID: id, Result: result})
 }
 
-func mcpHandler(repo repository.Repository, bus *Bus) http.HandlerFunc {
+func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
@@ -128,16 +182,16 @@ func mcpHandler(repo repository.Repository, bus *Bus) http.HandlerFunc {
 				},
 			})
 		case "tools/list":
-			mcpResult(w, req.ID, map[string]any{"tools": mcpTools()})
+			mcpResult(w, req.ID, map[string]any{"tools": mcpTools(ghRepos)})
 		case "tools/call":
-			mcpToolCall(w, r, repo, bus, req)
+			mcpToolCall(w, r, repo, bus, ghRepos, req)
 		default:
 			mcpErr(w, req.ID, -32601, "method not found: "+req.Method)
 		}
 	}
 }
 
-func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, req rpcRequest) {
+func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, req rpcRequest) {
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -207,9 +261,122 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		bus.Emit("file", map[string]any{"path": a.Path})
 		idemPut(a.RequestID, idemResult{http.StatusOK, ""})
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok"}}})
+	case "github_list":
+		var a struct {
+			Dir  string `json:"dir"`
+			Repo string `json:"repo"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		entries, err := gh.List(ctx, a.Dir)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(entries)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "github_read":
+		var a struct {
+			Path string `json:"path"`
+			Repo string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Path == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("path is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		data, err := gh.Get(ctx, a.Path)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(data)}}})
+	case "github_write":
+		var a struct {
+			Path      string `json:"path"`
+			Content   string `json:"content"`
+			RequestID string `json:"requestId"`
+			Repo      string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Path == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("path, content are required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		if a.RequestID != "" {
+			if prev, ok := idemGet(a.RequestID); ok {
+				if prev.status >= 400 {
+					mcpToolError(w, req.ID, fmt.Errorf("idempotent replay: %d", prev.status))
+					return
+				}
+				mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok (idempotent replay)"}}})
+				return
+			}
+		}
+		err := gh.Save(ctx, a.Path, []byte(a.Content))
+		if err != nil {
+			if a.RequestID != "" {
+				status := http.StatusInternalServerError
+				if errors.Is(err, repository.ErrReadOnly) {
+					status = http.StatusMethodNotAllowed
+				}
+				idemPut(a.RequestID, idemResult{status, err.Error() + "\n"})
+			}
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		if a.RequestID != "" {
+			idemPut(a.RequestID, idemResult{http.StatusOK, ""})
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok"}}})
 	default:
 		mcpErr(w, req.ID, -32602, "unknown tool: "+p.Name)
 	}
+}
+
+func resolveGHRepo(ghRepos map[string]*github.Repo, name string) (*github.Repo, bool) {
+	if len(ghRepos) == 0 {
+		return nil, false
+	}
+	if name == "" {
+		if len(ghRepos) == 1 {
+			for _, r := range ghRepos {
+				return r, true
+			}
+		}
+		return nil, false
+	}
+	r, ok := ghRepos[name]
+	return r, ok
+}
+
+func ghRepoErr(ghRepos map[string]*github.Repo, name string) string {
+	if len(ghRepos) == 0 {
+		return "github not configured (use -gh owner/repo,...)"
+	}
+	repos := make([]string, 0, len(ghRepos))
+	for k := range ghRepos {
+		repos = append(repos, k)
+	}
+	sort.Strings(repos)
+	if name == "" {
+		return "repo required (multiple configured: " + strings.Join(repos, ", ") + ")"
+	}
+	return "unknown repo: " + name + " (available: " + strings.Join(repos, ", ") + ")"
 }
 
 func mcpToolError(w http.ResponseWriter, id any, err error) {

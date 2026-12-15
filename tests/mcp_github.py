@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""MCP GitHub: ghRepos (2 repo) + github_* (list/read/write).
+
+1. Mock GitHub API на 8358 (tree, contents, PUT) — считает запросы.
+2. server_rw -port 8359 -gh owner/repo1,owner/repo2 (GITHUB_API_BASE).
+3. tools/list -> 6 инструментов (file_* + github_*).
+4. github_list без repo -> isError «repo required» (2 repo).
+5. github_list repo=owner/repo1 -> tree.
+6. github_read repo=owner/repo2 path=README.md -> content.
+7. github_write repo=owner/repo1 (без requestId) -> PUT.
+8. github_write repo=owner/repo1 (с requestId) -> idempotent replay.
+"""
+import sys, json, base64, threading, urllib.request, urllib.error
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8358
+TOKEN = sys.argv[2] if len(sys.argv) > 2 else "secret123"
+BASE = "http://127.0.0.1:%d" % PORT
+RPC = "http://127.0.0.1:%d/mcp" % (PORT + 1)
+
+TREE = {"tree": [
+    {"path": "README.md", "type": "blob", "size": 5},
+    {"path": "docs", "type": "tree", "size": 0},
+    {"path": "docs/a.md", "type": "blob", "size": 3},
+]}
+CONTENTS = {"README.md": b"hello", "docs/a.md": b"abc"}
+PUTS = []
+
+class MockGitHub(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+    def _json(self, code, obj):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+    def do_GET(self):
+        if "/git/trees/" in self.path:
+            self._json(200, TREE); return
+        if "/contents/" in self.path:
+            p = self.path.split("/contents/", 1)[1].split("?", 1)[0]
+            if p in CONTENTS:
+                self._json(200, {"content": base64.b64encode(CONTENTS[p]).decode(),
+                                 "encoding": "base64", "sha": "s-" + p})
+                return
+            self._json(404, {"message": "Not Found"}); return
+        self._json(404, {"message": "Not Found"})
+    def do_PUT(self):
+        n = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(n) or b"{}")
+        PUTS.append({"path": self.path, "body": body})
+        self._json(200, {"content": {"path": self.path}, "commit": {"sha": "abc"}})
+
+def start_mock():
+    srv = HTTPServer(("127.0.0.1", PORT), MockGitHub)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+def rpc(method, params=None, req_id=1):
+    body = {"jsonrpc": "2.0", "id": req_id, "method": method}
+    if params is not None:
+        body["params"] = params
+    r = urllib.request.Request(RPC, method="POST",
+        headers={"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"},
+        data=json.dumps(body).encode())
+    try:
+        with urllib.request.urlopen(r, timeout=15) as res:
+            return res.status, json.loads(res.read().decode())
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+def tool(name, args, req_id=1):
+    code, resp = rpc("tools/call", {"name": name, "arguments": args}, req_id)
+    assert code == 200, (code, resp)
+    return resp["result"]
+
+def expect(cond, msg):
+    if not cond:
+        print("FAIL: " + msg)
+        sys.exit(1)
+    print("PASS: " + msg)
+
+start_mock()
+
+# 1. tools/list -> 6
+code, resp = rpc("tools/list", req_id=1)
+names = [t["name"] for t in resp["result"]["tools"]]
+expect(len(names) == 6, "tools/list: 6 инструментов (%r)" % (names,))
+expect("github_list" in names and "github_read" in names and "github_write" in names,
+       "tools/list: github_* есть")
+
+# 2. github_list без repo -> isError (2 repo)
+r = tool("github_list", {}, 2)
+expect(r.get("isError") is True, "github_list без repo -> isError")
+expect("repo required" in r["content"][0]["text"], "repo required: %r" % (r["content"][0]["text"],))
+
+# 3. github_list repo=owner/repo1
+r = tool("github_list", {"repo": "owner/repo1"}, 3)
+expect(not r.get("isError"), "github_list repo=owner/repo1 -> ok")
+entries = json.loads(r["content"][0]["text"])
+paths = sorted(e["Path"] for e in entries)
+expect(paths == ["README.md", "docs"], "repo1 entries: %r" % (paths,))
+
+# 4. github_read repo=owner/repo2 path=README.md
+r = tool("github_read", {"repo": "owner/repo2", "path": "README.md"}, 4)
+expect(r["content"][0]["text"] == "hello", "github_read repo2 README.md = hello")
+
+# 5. github_write repo=owner/repo1 (без requestId)
+r = tool("github_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi"}, 5)
+expect(r["content"][0]["text"] == "ok", "github_write ok")
+expect(len(PUTS) == 1, "PUT вызван 1 раз")
+
+# 6. github_write с requestId -> idempotent replay
+r = tool("github_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi", "requestId": "ghm-1"}, 6)
+expect(r["content"][0]["text"] == "ok", "github_write requestId ok")
+r = tool("github_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi", "requestId": "ghm-1"}, 7)
+expect("idempotent replay" in r["content"][0]["text"], "github_write replay -> idempotent")
+expect(len(PUTS) == 2, "PUT вызван 2 раза (replay не PUT)")
+
+print("=== MCP_GITHUB: ALL PASSED ===")

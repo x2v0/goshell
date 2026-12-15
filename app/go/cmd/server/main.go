@@ -17,6 +17,7 @@ import (
 	"sync"
 
 	"github.com/x2v0/goshell/app/go/pkg/repository"
+	"github.com/x2v0/goshell/app/go/pkg/repository/github"
 )
 
 var logMu sync.Mutex
@@ -37,7 +38,7 @@ func (ringWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func setupMux(repo repository.Repository, root string, token string, bus *Bus) *http.ServeMux {
+func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
@@ -229,11 +230,27 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus) *
 		http.NotFound(w, r)
 	}))
 
-	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus)))
+	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos)))
 
 	setupUI(mux, token)
 
 	return mux
+}
+
+func setupGitHubRepos(list string) (map[string]*github.Repo, error) {
+	out := map[string]*github.Repo{}
+	for _, spec := range strings.Split(list, ",") {
+		spec = strings.TrimSpace(spec)
+		if spec == "" {
+			continue
+		}
+		repo, err := github.New("github://" + spec)
+		if err != nil {
+			return nil, err
+		}
+		out[spec] = repo
+	}
+	return out, nil
 }
 
 func main() {
@@ -242,6 +259,7 @@ func main() {
 	token := flag.String("token", "", "API token")
 	storageURL := flag.String("storage-url", "", "storage URL (safblob://app/<tree>, file:///path)")
 	_ = flag.String("log-level", "info", "ignored")
+	ghList := flag.String("gh", "", "github repos (owner/repo, comma-separated)")
 	flag.Parse()
 	if *token == "" {
 		log.Fatal("token is required (SRS API-03)")
@@ -254,8 +272,12 @@ func main() {
 		log.Fatalf("Storage init failed: %v", err)
 	}
 
+	ghRepos, err := setupGitHubRepos(*ghList)
+	if err != nil {
+		log.Fatalf("GitHub init failed: %v", err)
+	}
 	bus := NewBus(100)
-	mux := setupMux(repo, *root, *token, bus)
+	mux := setupMux(repo, *root, *token, bus, ghRepos)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	log.Printf("listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))

@@ -1,5 +1,5 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github
 
 BUILD_DIR := build
 
@@ -123,8 +123,7 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write test-github-cache test-mcp  ## Run all (Go unit + Python integration)
-tests-web: test-webRO test-webRW  ## Run web tests only
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write test-github-cache test-mcp test-mcp-github  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests only
 test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
 	@echo "=== go test (headless RO) ==="
 	@cd app/go && go test -count=1 ./cmd/server/
@@ -317,3 +316,12 @@ test-mcp: $(BUILD_DIR)/server_rw  ## MCP /mcp (JSON-RPC 2.0 stateless 2026-07-28
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid
+
+test-mcp-github: $(BUILD_DIR)/server_rw  ## MCP GitHub: ghRepos (2 repo) + github_* (mock, port 8358/8359)
+	@ps aux | awk '/[b]uild\/server_rw/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@sleep 0.3
+	@GITHUB_API_BASE=http://127.0.0.1:8358 GITHUB_TOKEN=test $(BUILD_DIR)/server_rw -port 8359 -token $(TOKEN) -gh owner/repo1,owner/repo2 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@python3 tests/mcp_github.py 8358 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid
