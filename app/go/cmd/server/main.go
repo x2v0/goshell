@@ -34,7 +34,7 @@ func (ringWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func setupMux(repo repository.Repository, root string, token string) *http.ServeMux {
+func setupMux(repo repository.Repository, root string, token string, bus *Bus) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
@@ -98,6 +98,7 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
+			bus.Emit("file", map[string]any{"path": body.Path})
 			idemPut(body.RequestID, idemResult{http.StatusOK, ""})
 			w.WriteHeader(http.StatusOK)
 			return
@@ -123,9 +124,47 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 			"mode":      mode,
 			"variant":   variant,
 			"version":   version,
-			"endpoints": []string{"/api/logs", "/api/files", "/api/options"},
+			"endpoints": []string{"/api/logs", "/api/files", "/api/options", "/api/events"},
 		})
 	}))
+	mux.HandleFunc("/api/events", auth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+			return
+		}
+		topics := strings.Split(r.URL.Query().Get("topic"), ",")
+		if len(topics) == 1 && topics[0] == "" {
+			topics = []string{"file"}
+		}
+		var lastID int64
+		if s := r.URL.Query().Get("lastId"); s != "" {
+			fmt.Sscanf(s, "%d", &lastID)
+		}
+		ch, unsub := bus.Subscribe(topics, lastID)
+		defer unsub()
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Connection", "keep-alive")
+		w.Header().Set("X-Accel-Buffering", "no")
+		flusher.Flush()
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			case e := <-ch:
+				b, _ := json.Marshal(e)
+				fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", e.ID, e.Topic, b)
+				flusher.Flush()
+			}
+		}
+	}))
+
 	mux.HandleFunc("/api/", auth(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	}))
@@ -153,7 +192,8 @@ func main() {
 		log.Fatalf("Storage init failed: %v", err)
 	}
 
-	mux := setupMux(repo, *root, *token)
+	bus := NewBus(100)
+	mux := setupMux(repo, *root, *token, bus)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	log.Printf("listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
