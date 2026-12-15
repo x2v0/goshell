@@ -110,8 +110,23 @@
   `gh_issue_list`, `gh_issue_create`, `gh_pr_list`, `gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw`.
 - **GitHub API (`pkg/repository/github/api.go`)** — `ListIssues`, `CreateIssue`, `ListPRs`, `CreatePR`, `SearchCode`, `GraphQL`, `Raw`
   (через `do`/`doBody`: DoH, `GITHUB_TOKEN`, `User-Agent`, timeout, кэш tree).
+- **`shell_exec`** — если `-allow-shell` (`annotations.destructiveHint: true`):
+  `{cmd, args?, cwd?, timeout?}` → `{stdout, stderr, exit_code, truncated?, timed_out?}`.
+  Whitelist (`go,git,make,ls,cat,pwd,echo,python3,wta` + `-shell-allow`), deny (`rm`/`rmdir`/`kill`/`dd`/`mkfs`/`chmod`/`chown`/`mount`,
+  `git --force`/`--mirror`/`push --delete`) **до** whitelist; без `sh -c`; `cwd` внутри root; timeout 30s (max 120s).
 - **Stateless** — без сессий/`Mcp-Session-Id`; `_meta` в запросе (protocolVersion, clientCapabilities).
 - **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS, port 8357), `test-mcp-github` (`mcp_github`, 27 PASS, port 8358/8359).
+
+## 🐚 Shell (`shell.go`)
+
+`shell_exec` — MCP-инструмент (если `-allow-shell`; default `false`).
+- **`shellCfg`** — `Allow`, `AllowSet`, `Timeout` (30s), `MaxOut` (256KB), `Root`.
+- **`defaultShellAllow`** — `go`, `git`, `make`, `ls`, `cat`, `pwd`, `echo`, `python3`, `wta` + `-shell-allow` (доп.).
+- **`shellDenied`** — `rm`/`rmdir`/`shutdown`/`reboot`/`kill`/`killall`/`pkill`/`dd`/`mkfs`/`chmod`/`chown`/`chroot`/`mount`/`umount`;
+  `git --force`/`-f`/`--mirror`, `git push --delete`/`-d`. Проверяется **до** `AllowSet` (deny важнее whitelist).
+- **`shellExec`** — `exec.CommandContext` (без `sh -c`), `cwd` внутри `root` (`filepath.Rel` → `..` → отказ),
+  timeout (default 30s, max 120s), `stdout`/`stderr` (truncate по `MaxOut`), `exit_code`, `timed_out`.
+- **MCP** — `toolSpec.Annotations` (`destructiveHint: true`); `test-mcp-shell` (15 PASS, port 8361/8362).
 
 ## 🧩 Plugin-идеология (deepsick)
 
@@ -124,7 +139,7 @@
 | `webview-dbg` | DOM, JS, Playwright | **рядом** |
 | `dsh-deepseek` | WebView к DeepSeek | **рядом** |
 
-**Контракт:** `docs/IPC-v1.md` (Go ↔ Java), REST API (Go ↔ клиенты), MCP (`/mcp` — JSON-RPC 2.0, stateless `2026-07-28`, 13 tools).
+**Контракт:** `docs/IPC-v1.md` (Go ↔ Java), REST API (Go ↔ клиенты), MCP (`/mcp` — JSON-RPC 2.0, stateless `2026-07-28`, 13 tools + `shell_exec` при `-allow-shell`).
 
 **YAML:** только `wta-*.yaml` (описание APK). **Не** вводим `plugins/*.yaml` — это дублирует.
 

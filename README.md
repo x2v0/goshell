@@ -22,7 +22,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 
 ## 🧪 Тесты
 
-    make tests     # 17 целей: Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + sse + events + ws + github + github-write + github-cache + mcp + mcp-github (mock)
+    make tests     # 18 целей: Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + sse + events + ws + github + github-write + github-cache + mcp + mcp-github + mcp-shell (mock)
     make test-github-real        # GitHub read: x2v0/goshell (сеть, DoH — без VPN)
     make test-github-write-real  # GitHub write: commit в ветку goshell-test (сеть, GITHUB_TOKEN)
 
@@ -32,7 +32,8 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 `test-sse` (`events_sse`, UC-1), `test-events` (`events_uc`, UC-2…UC-8),
 `test-ws` (`ws_uc`, UC-WS-1…15), `test-github` (`github_repo`, mock API),
 `test-github-write` (`github_write`, mock PUT), `test-github-cache` (`github_cache`, TTL 60s),
-`test-mcp` (`mcp_uc`, /mcp — 14 PASS), `test-mcp-github` (`mcp_github` — 27 PASS, 13 tools).
+`test-mcp` (`mcp_uc`, /mcp — 14 PASS), `test-mcp-github` (`mcp_github` — 27 PASS, 13 tools),
+`test-mcp-shell` (`mcp_shell`, `shell_exec` — 15 PASS).
 `test-github-real` (`github_goshell`, реальный x2v0/goshell, сеть) — вне `tests:`.
 
 Критерий Хиппа: любая ошибка → тест (RED→GREEN). Реестр — `BUGS.md` (BUG-010…019 + CFG-02).
@@ -99,9 +100,23 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
   `gh_list`, `gh_read`, `gh_write` (repo? — 1 по умолчанию, >1 обязателен; requestId? — idempotent);
   `gh_issue_list`/`gh_issue_create`, `gh_pr_list`/`gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw` (method, path, body?).
 - **GitHub API (`pkg/repository/github/api.go`)** — `ListIssues`, `CreateIssue`, `ListPRs`, `CreatePR`, `SearchCode`, `GraphQL`, `Raw`.
+- **`shell_exec`** — если `-allow-shell`: `{cmd, args?, cwd?, timeout?}` → `{stdout, stderr, exit_code, truncated?, timed_out?}`.
+  Whitelist (`go,git,make,ls,cat,pwd,echo,python3,wta`), deny (`rm`/`rmdir`/`kill`/`dd`/`mkfs`/`chmod`/`chown`/`mount`, `git --force`/`--mirror`/`push --delete`),
+  без `sh -c` (`exec.CommandContext`), `cwd` внутри root, timeout 30s (max 120s), max-output 256KB, `annotations.destructiveHint: true`.
 - **Stateless** — никаких сессий/`Mcp-Session-Id`; `_meta` в запросе.
-- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS), `test-mcp-github` (`mcp_github`, 27 PASS, 13 tools).
+- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS), `test-mcp-github` (`mcp_github`, 27 PASS, 13 tools), `test-mcp-shell` (`mcp_shell`, 15 PASS).
 
+
+## 🐚 Shell (`shell.go`, MCP `shell_exec`)
+
+- **Флаг:** `-allow-shell` (default `false`) — без него `shell_exec` нет в `tools/list`.
+- **Whitelist:** `go`, `git`, `make`, `ls`, `cat`, `pwd`, `echo`, `python3`, `wta` + `-shell-allow` (доп. список).
+- **Deny:** `rm`, `rmdir`, `shutdown`, `reboot`, `kill`, `killall`, `pkill`, `dd`, `mkfs`, `chmod`, `chown`, `chroot`, `mount`, `umount`;
+  `git --force`/`-f`/`--mirror`, `git push --delete`/`-d` (deny **до** whitelist).
+- **Без `sh -c`:** только `exec.CommandContext(cmd, args...)` — никакой shell-интерпретации (`;`, `|`, `$()`).
+- **`cwd`** — внутри `-root` (`filepath.Rel` → `..` → отказ). **Timeout** — 30s default (max 120s), `-shell-timeout`.
+- **Вывод** — `{stdout, stderr, exit_code, truncated?, timed_out?}`; max-output 256KB (`-shell-max-output`).
+- **MCP:** `annotations.destructiveHint: true`; `test-mcp-shell` (15 PASS, port 8361/8362).
 
 ## 🔐 Безопасность
 
@@ -137,7 +152,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 - **WebSocket** (`/api/ws`, stdlib, zero deps): UC-WS-1…15 зелёные.
 - **GitHub Repository** (read + write commit) + **DoH** (без VPN) + **кэш tree** (TTL 60s):
   `test-github` (10 PASS), `test-github-write` (9 PASS), `test-github-cache` (9 PASS), `test-github-real` (8 PASS), `test-github-write-real` (3 PASS).
-- **MCP** (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`): `server/discover`, `tools/list`, `tools/call` — 13 tools (`file_*` + `gh_*`, `-gh` репозитории); `test-mcp` (14 PASS), `test-mcp-github` (27 PASS).
+- **MCP** (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`): `server/discover`, `tools/list`, `tools/call` — 13 tools (`file_*` + `gh_*`, `-gh` репозитории) + `shell_exec` (`-allow-shell`); `test-mcp` (14 PASS), `test-mcp-github` (27 PASS), `test-mcp-shell` (15 PASS).
 - **Реестр инцидентов**: `BUGS.md` (BUG-010…019 + CFG-02).
 
 ## 🧩 Философия
@@ -150,7 +165,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 
 ## 📚 Документация
 
-- `ARCHITECTURE.md` — 5 уровней, package names, build tags, `variant_*.go`, API, `events.go`, `ws.go`, `github.go` + `api.go` (Issues/PR/Search/GraphQL/Raw), `dns` (DoH), `mcp.go` (MCP).
+- `ARCHITECTURE.md` — 5 уровней, package names, build tags, `variant_*.go`, API, `events.go`, `ws.go`, `github.go` + `api.go` (Issues/PR/Search/GraphQL/Raw), `dns` (DoH), `mcp.go` (MCP), `shell.go` (shell_exec).
 - `docs/IPC-v1.md` — контракт Go ↔ Java (safblob).
 - `BUGS.md` — реестр (BUG-010…019 + CFG-02).
 - `STEPS.md`, `RESURRECT.md` — в `~/deepsick`.
