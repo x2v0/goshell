@@ -430,10 +430,6 @@ func (r *Repo) Refresh() repository.RefreshResult {
 	r.treeExp = time.Time{}
 	r.treeMu.Unlock()
 	r.mu.Lock()
-	r.treeMu.Lock()
-	r.treeCache = nil
-	r.treeExp = time.Time{}
-	r.treeMu.Unlock()
 	r.last = time.Now()
 	r.mu.Unlock()
 	return repository.RefreshResult{Success: true}
