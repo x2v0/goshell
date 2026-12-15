@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -72,21 +73,39 @@ func New(storageURL string) (*Repo, error) {
 		base:   githubAPIBase(),
 		client: &http.Client{
 			Timeout:   30 * time.Second,
-			Transport: &http.Transport{DialContext: dns.NewDoH().DialContext},
+			Transport: githubTransport(),
 		},
 		last:   time.Now(),
 	}, nil
 }
 
+func githubTransport() *http.Transport {
+	if githubAPIBase() == "https://api.github.com" {
+		return &http.Transport{DialContext: dns.NewDoH().DialContext}
+	}
+	return &http.Transport{}
+}
+
 func (r *Repo) do(ctx context.Context, method, path string) ([]byte, int, error) {
+	return r.doBody(ctx, method, path, nil)
+}
+
+func (r *Repo) doBody(ctx context.Context, method, path string, body []byte) ([]byte, int, error) {
 	_ = ctx
-	req, err := http.NewRequestWithContext(context.Background(), method, r.base+path, nil)
+	var rdr io.Reader
+	if body != nil {
+		rdr = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), method, r.base+path, rdr)
 	if err != nil {
 		return nil, 0, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "goshell")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	if r.token != "" {
 		req.Header.Set("Authorization", "Bearer "+r.token)
 	}
@@ -167,6 +186,7 @@ type contentResp struct {
 	Content  string `json:"content"`
 	Encoding string `json:"encoding"`
 	Message  string `json:"message"`
+	Sha      string `json:"sha"`
 }
 
 func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
@@ -198,7 +218,49 @@ func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 }
 
 func (r *Repo) Save(ctx context.Context, path string, data []byte) error {
-	return repository.ErrReadOnly
+	if r.token == "" {
+		return repository.ErrReadOnly
+	}
+	p := strings.TrimPrefix(path, "/")
+	if p == "" {
+		return fmt.Errorf("github: empty path")
+	}
+	var sha string
+	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s", r.owner, r.repo, p, r.branch))
+	if err != nil {
+		return err
+	}
+	if code == 200 {
+		var cr contentResp
+		if err := json.Unmarshal(body, &cr); err == nil {
+			sha = cr.Sha
+		}
+	} else if code != 404 {
+		return fmt.Errorf("github: save get %s: %d %s", p, code, strings.TrimSpace(string(body)))
+	}
+	payload := map[string]any{
+		"message": "goshell: update " + p,
+		"content": base64.StdEncoding.EncodeToString(data),
+		"branch":  r.branch,
+	}
+	if sha != "" {
+		payload["sha"] = sha
+	}
+	pb, _ := json.Marshal(payload)
+	body, code, err = r.doBody(ctx, "PUT", fmt.Sprintf("/repos/%s/%s/contents/%s", r.owner, r.repo, p), pb)
+	if err != nil {
+		return err
+	}
+	if code == 409 {
+		return repository.ErrUnknownResult
+	}
+	if code != 200 && code != 201 {
+		return fmt.Errorf("github: put %s: %d %s", p, code, strings.TrimSpace(string(body)))
+	}
+	r.mu.Lock()
+	r.last = time.Now()
+	r.mu.Unlock()
+	return nil
 }
 
 func (r *Repo) Refresh() repository.RefreshResult {

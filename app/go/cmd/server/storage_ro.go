@@ -19,7 +19,11 @@ func (r readOnlyRepo) Save(ctx context.Context, rel string, data []byte) error {
 
 func setupStorage(root, storageURL string) (repository.Repository, error) {
 	if strings.HasPrefix(storageURL, "github://") {
-		return github.New(storageURL)
+		gh, err := github.New(storageURL)
+		if err != nil {
+			return nil, err
+		}
+		return readOnlyRepo{gh}, nil
 	}
 	inner, err := fs.NewFS(root)
 	if err != nil {

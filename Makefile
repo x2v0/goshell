@@ -1,5 +1,5 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real
 
 BUILD_DIR := build
 
@@ -123,7 +123,7 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github  ## Run all (Go unit + Python integration)
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write  ## Run all (Go unit + Python integration)
 tests-web: test-webRO test-webRW  ## Run web tests only
 test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
 	@echo "=== go test (headless RO) ==="
@@ -274,5 +274,23 @@ test-github-real: $(BUILD_DIR)/server_ro  ## GitHub: реальный x2v0/goshe
 	@$(BUILD_DIR)/server_ro -port 8346 -token $(TOKEN) -storage-url github://x2v0/goshell?branch=main > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
 	@python3 tests/github_goshell.py 8346 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid
+
+test-github-write: $(BUILD_DIR)/server_rw  ## GitHub Write: Save -> PUT /contents/{path} (mock API, GITHUB_TOKEN env)
+	@ps aux | awk '/[b]uild\/server_rw/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@sleep 0.3
+	@GITHUB_API_BASE=http://127.0.0.1:8352 GITHUB_TOKEN=test $(BUILD_DIR)/server_rw -port 8353 -token $(TOKEN) -storage-url github://owner/repo?branch=main > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@python3 tests/github_write.py 8352 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid
+
+test-github-write-real: $(BUILD_DIR)/server_rw  ## GitHub Write real: commit в ветку goshell-test (сеть, GITHUB_TOKEN env)
+	@ps aux | awk '/[b]uild\/server_rw/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@sleep 0.3
+	@$(BUILD_DIR)/server_rw -port 8354 -token $(TOKEN) -storage-url 'github://x2v0/goshell?branch=goshell-test' > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@python3 tests/github_real_write.py 8354 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
