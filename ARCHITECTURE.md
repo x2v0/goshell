@@ -48,6 +48,7 @@
 - `GET /api/options` — `{"root":"<alias>","mode":"ro|rw","variant":"goRO|...","version":"0.1.8","endpoints":[...]}`
 - `POST /api/files` — `requestId` **обязателен** (SRS Write intent, 400); `idemLog` (100), повтор с тем же `requestId` → из журнала; `ErrUnknownResult` → 503.
 - `GET /api/events` — **SSE** (`text/event-stream`): `?topic=a,b` (пусто = `*`), `?lastId=N` (replay из ring), `?wait=25s` — **long-polling** (200 JSON-массив / 204 по таймауту). `POST` → 405.
+- `GET /api/ws` — **WebSocket** (RFC 6455, stdlib, zero deps): `?topic=&lastId=&read=0`; `GET` только (405); auth как REST. См. `ws.go`.
 - `GET /api/saf` — planned (не реализовано, 404).
 - Неизвестные `/api/*` → **404** (SRS DAT-06).
 
@@ -57,8 +58,22 @@
 - `Emit(topic, data any)` — создаёт `Event{ID, Topic, TS, Data}`, кладёт в ring, шлёт в `subs[topic]` + `subs["*"]` (дедуп каналов, неблокирующе: `select/default`).
 - `Subscribe(topics, lastID)` — подписка; `lastID > 0` → replay из ring (для `"*"` — все, для топика — по `e.Topic`). Возвращает `(ch, unsub)`.
 - **Топики** — любые строки (`file` сейчас; `log`, `build`, `repo` — без правок `Bus`). `"*"` — wildcard.
-- **Транспорт** — два представления одного `Bus`: SSE (`GET /api/events`, `?topic=&lastId=`) и long-polling (`?wait=` → 200 JSON / 204). WS — в планах (stdlib, без зависимостей).
+- **Транспорт** — три представления одного `Bus`: SSE (`GET /api/events`, `?topic=&lastId=`), long-polling (`?wait=` → 200 JSON / 204) и WebSocket (`GET /api/ws`, stdlib, zero deps).
 - `Emit("file", {"path": ...})` — на успешный `POST /api/files` (после `Save`, до `idemPut`).
+
+## 🌐 WebSocket (`ws.go`)
+
+`/api/ws` — третье представление `Bus` (stdlib, zero deps, без внешних пакетов).
+- **Handshake**: `Sec-WebSocket-Key` → `Sec-WebSocket-Accept` (SHA-1 + GUID), `101 Switching Protocols`, `Sec-WebSocket-Version: 13`.
+- **Фреймы**: чтение (7/16/64-bit длина, mask/unmask, клиент обязан маскировать), запись (сервер не маскирует); `wsReadMessage` склеивает фрагменты (`0x0` continuation).
+- **`wmu sync.Mutex`** — сериализация записи (горутина чтения + основной цикл + ping).
+- **`?read=0`** — CloseRead: клиент только слушает, читающая горутина не запускается.
+- **Close** — код и причина читаются из `0x8` (`1000` normal, `1009` message too big), логируются; при overflow (`> maxFrameSize`) → `closeWith(1009)`.
+- **`maxFrameSize`** (1 MiB) + overflow-проверка `ln > math.MaxInt32` до `make` (CVE-2020-27813).
+- **`sync.Pool`** для payload-буферов (zero-alloc, `wszero`-стиль).
+- **Ping** — своя горутина (`30s`), pong клиента → ответ из читающей горутины.
+- **Топики / replay** — как у SSE: `?topic=a,b` (пусто = `*`), `?lastId=N`.
+- **Auth** — как REST: `Authorization: Bearer`, `?token=` → 401; `POST` → 405.
 
 ## 🧩 Plugin-идеология (deepsick)
 
