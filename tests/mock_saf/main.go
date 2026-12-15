@@ -39,6 +39,9 @@ func readToken(r *bufio.Reader, delim byte) (string, error) {
 			return sb.String(), nil
 		}
 		if b == delim {
+			if sb.Len() == 0 && delim == ' ' {
+				continue // skip leading space only (not newline)
+			}
 			return sb.String(), nil
 		}
 		sb.WriteByte(b)

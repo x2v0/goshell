@@ -1,0 +1,229 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/x2v0/goshell/app/go/pkg/repository"
+)
+
+const mcpProtocolVersion = "2026-07-28"
+
+type rpcRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      any             `json:"id"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params,omitempty"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+type rpcResponse struct {
+	JSONRPC string    `json:"jsonrpc"`
+	ID      any       `json:"id"`
+	Result  any       `json:"result,omitempty"`
+	Error   *rpcError `json:"error,omitempty"`
+}
+
+type toolSpec struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+type toolCallResult struct {
+	Content []toolContent `json:"content"`
+	IsError bool          `json:"isError,omitempty"`
+}
+
+type toolContent struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+func mcpTools() []toolSpec {
+	return []toolSpec{
+		{
+			Name:        "file_list",
+			Description: "List files in a directory (optional dir).",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"dir": map[string]any{"type": "string", "description": "directory (default: root)"},
+				},
+			},
+		},
+		{
+			Name:        "file_read",
+			Description: "Read a file by path.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"path"},
+				"properties": map[string]any{
+					"path": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "file_write",
+			Description: "Write a file (path, content, requestId). Emits file event.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"path", "content", "requestId"},
+				"properties": map[string]any{
+					"path":      map[string]any{"type": "string"},
+					"content":   map[string]any{"type": "string"},
+					"requestId": map[string]any{"type": "string"},
+				},
+			},
+		},
+	}
+}
+
+func mcpErr(w http.ResponseWriter, id any, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(rpcResponse{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: msg}})
+}
+
+func mcpResult(w http.ResponseWriter, id any, result any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(rpcResponse{JSONRPC: "2.0", ID: id, Result: result})
+}
+
+func mcpHandler(repo repository.Repository, bus *Bus) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		var req rpcRequest
+		if err := json.Unmarshal(body, &req); err != nil {
+			mcpErr(w, nil, -32700, "parse error: "+err.Error())
+			return
+		}
+		switch req.Method {
+		case "server/discover":
+			mcpResult(w, req.ID, map[string]any{
+				"protocolVersion": mcpProtocolVersion,
+				"serverInfo": map[string]any{
+					"name":    "goshell",
+					"version": version,
+				},
+				"capabilities": map[string]any{
+					"tools": map[string]any{"listChanged": false},
+				},
+			})
+		case "tools/list":
+			mcpResult(w, req.ID, map[string]any{"tools": mcpTools()})
+		case "tools/call":
+			mcpToolCall(w, r, repo, bus, req)
+		default:
+			mcpErr(w, req.ID, -32601, "method not found: "+req.Method)
+		}
+	}
+}
+
+func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, req rpcRequest) {
+	var p struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if err := json.Unmarshal(req.Params, &p); err != nil {
+		mcpErr(w, req.ID, -32602, "invalid params: "+err.Error())
+		return
+	}
+	ctx := r.Context()
+	switch p.Name {
+	case "file_list":
+		var a struct {
+			Dir string `json:"dir"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		entries, err := repo.List(ctx, a.Dir)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(entries)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "file_read":
+		var a struct {
+			Path string `json:"path"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Path == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("path is required"))
+			return
+		}
+		data, err := repo.Get(ctx, a.Path)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(data)}}})
+	case "file_write":
+		var a struct {
+			Path      string `json:"path"`
+			Content   string `json:"content"`
+			RequestID string `json:"requestId"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Path == "" || a.RequestID == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("path, content, requestId are required"))
+			return
+		}
+		if prev, ok := idemGet(a.RequestID); ok {
+			if prev.status >= 400 {
+				mcpToolError(w, req.ID, fmt.Errorf("idempotent replay: %d", prev.status))
+				return
+			}
+			mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok (idempotent replay)"}}})
+			return
+		}
+		err := repo.Save(ctx, a.Path, []byte(a.Content))
+		if err != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(err, repository.ErrReadOnly) {
+				status = http.StatusMethodNotAllowed
+			}
+			idemPut(a.RequestID, idemResult{status, err.Error() + "\n"})
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		bus.Emit("file", map[string]any{"path": a.Path})
+		idemPut(a.RequestID, idemResult{http.StatusOK, ""})
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok"}}})
+	default:
+		mcpErr(w, req.ID, -32602, "unknown tool: "+p.Name)
+	}
+}
+
+func mcpToolError(w http.ResponseWriter, id any, err error) {
+	msg := err.Error()
+	if errors.Is(err, repository.ErrNotFound) {
+		msg = "not found"
+	} else if errors.Is(err, repository.ErrReadOnly) {
+		msg = "read-only repository"
+	} else if errors.Is(err, repository.ErrUnknownResult) {
+		msg = "unknown result — retry with the same requestId"
+	}
+	mcpResult(w, id, toolCallResult{Content: []toolContent{{Type: "text", Text: msg}}, IsError: true})
+}
+
+// ensure strings used (for future)
+var _ = strings.TrimSpace
+var _ = context.Background
