@@ -1,3 +1,4 @@
+TOKEN ?= secret123
 .PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events
 
 BUILD_DIR := build
@@ -135,9 +136,9 @@ test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (RO: POST -> 405)
 	@echo "=== Testing goRO ==="
 	@ps aux | awk '/[b]uild\/server_ro/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
 	@sleep 0.3
-	@$(BUILD_DIR)/server_ro -port 8334 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_ro -port 8334 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@EXPECT_RO=1 python3 tests/test_api.py 8334 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@EXPECT_RO=1 python3 tests/test_api.py 8334 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
 
@@ -149,9 +150,9 @@ test-goRW: $(BUILD_DIR)/server_rw  ## Test goRW (RW: POST -> 200, mock SAF)
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
 	@sleep 1
-	@$(BUILD_DIR)/server_rw -port 8335 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_rw -port 8335 -token $(TOKEN) -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@python3 tests/test_api.py 8335 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
+	@python3 tests/test_api.py 8335 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid
@@ -160,9 +161,9 @@ test-webRO: $(BUILD_DIR)/server_web_ro  ## Test webRO (web UI + RO: POST -> 405)
 	@echo "=== Testing webRO ==="
 	@ps aux | awk '/[b]uild\/server_web_ro/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
 	@sleep 0.3
-	@$(BUILD_DIR)/server_web_ro -port 8336 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_web_ro -port 8336 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@EXPECT_RO=1 EXPECT_WEB=1 python3 tests/test_api.py 8336 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@EXPECT_RO=1 EXPECT_WEB=1 python3 tests/test_api.py 8336 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
 
@@ -174,9 +175,9 @@ test-webRW: $(BUILD_DIR)/server_web_rw  ## Test webRW (web UI + RW: POST -> 200)
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
 	@sleep 1
-	@$(BUILD_DIR)/server_web_rw -port 8337 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_web_rw -port 8337 -token $(TOKEN) -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@EXPECT_WEB=1 python3 tests/test_api.py 8337 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
+	@EXPECT_WEB=1 python3 tests/test_api.py 8337 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid
@@ -193,9 +194,9 @@ test-token:  ## BUG-015: пустой token -> отказ старта (SRS API-
 test-contract: $(BUILD_DIR)/server_ro  ## API contract (BUG-016: 405/404/options)
 	@ps aux | awk '/[b]uild\/server_ro/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
 	@sleep 0.3
-	@$(BUILD_DIR)/server_ro -port 8338 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_ro -port 8338 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@python3 tests/api_contract.py 8338 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@python3 tests/api_contract.py 8338 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
 
@@ -206,9 +207,9 @@ test-idem: $(BUILD_DIR)/server_rw  ## BUG-014: requestId + журнал идем
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
 	@sleep 0.5
-	@$(BUILD_DIR)/server_rw -port 8339 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_rw -port 8339 -token $(TOKEN) -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@python3 tests/write_idempotency.py 8339 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
+	@python3 tests/write_idempotency.py 8339 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid
@@ -220,9 +221,9 @@ test-sse: $(BUILD_DIR)/server_rw  ## SSE /api/events + Emit on Save (UC-1)
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
 	@sleep 0.5
-	@$(BUILD_DIR)/server_rw -port 8340 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_rw -port 8340 -token $(TOKEN) -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@python3 tests/events_sse.py 8340 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
+	@python3 tests/events_sse.py 8340 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid
@@ -234,9 +235,9 @@ test-events: $(BUILD_DIR)/server_rw  ## UC-2..UC-8: универсальные �
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
 	@sleep 0.5
-	@$(BUILD_DIR)/server_rw -port 8341 -token secret123 -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_rw -port 8341 -token $(TOKEN) -storage-url safblob://app/test > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@python3 tests/events_uc.py 8341 secret123 || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
+	@python3 tests/events_uc.py 8341 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && kill `cat $(BUILD_DIR)/mock_saf.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid

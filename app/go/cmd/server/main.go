@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -46,10 +47,10 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus) *
 				return
 			}
 			t := r.Header.Get("Authorization")
-			if strings.HasPrefix(t, "Bearer ") {
-				t = strings.TrimPrefix(t, "Bearer ")
+			if len(t) >= 7 && strings.EqualFold(t[:7], "Bearer ") {
+				t = t[7:]
 			}
-			if t != token {
+			if subtle.ConstantTimeCompare([]byte(t), []byte(token)) != 1 {
 				http.Error(w, "Unauthorized", http.StatusUnauthorized)
 				return
 			}
