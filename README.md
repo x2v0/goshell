@@ -1,21 +1,73 @@
 # goshell
 
-**Универсальный Android-бэкенд на Go.** Собирается в 5 разных APK из одного кода.
+**Универсальный Android-бэкенд на Go.** Собирается в **5 разных APK из одного кода** (архитектура «Матрешка»).
+
+## 🏗 Уровни сборки
+
+| APK | Что | `rw` | `web` |
+|---|---|---|---|
+| `base` | Пустой скелет (минимальные разрешения) | — | — |
+| `goRO` | Headless Go-сервер, **Read-Only** | ❌ | ❌ |
+| `goRW` | Headless + SAF Write | ✅ | ❌ |
+| `webRO` | WebView UI + RO | ❌ | ✅ |
+| `webRW` | WebView UI + SAF Write | ✅ | ✅ |
+
+Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time константы, `/api/options` их отдаёт.
 
 ## 🚀 Сборка
 
     make release   # clean + 5 APK + verify + inspect
     make all       # 5 APK (base, goRO, goRW, webRO, webRW)
+    make help      # список целей
 
 ## 🧪 Тесты
 
-    make tests     # Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + events
+    make tests     # 12 целей: Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + sse + events + ws
 
 Состав: `test-unit` (go test ×4), `test-goRO`/`test-goRW`/`test-webRO`/`test-webRW`,
 `test-ipc` (`probe_java` + `bridge_api`), `test-token` (`token_required`),
 `test-contract` (`api_contract`), `test-idem` (`write_idempotency`),
 `test-sse` (`events_sse`, UC-1), `test-events` (`events_uc`, UC-2…UC-8),
 `test-ws` (`ws_uc`, UC-WS-1…15).
+
+Критерий Хиппа: любая ошибка → тест (RED→GREEN). Реестр — `BUGS.md` (BUG-010…019 + CFG-02).
+
+## 🔌 REST API
+
+Защищено токеном: только `Authorization: Bearer <token>` (`?token=` в query → **401**, SRS API-02).
+Пустой `-token ""` → отказ старта (`log.Fatal`, SRS API-03).
+
+- `GET /api/logs` — до 500 строк журнала (in-memory ring).
+- `GET /api/files` — список (query `dir`); `POST /api/files` — сохранить (`path`,`content`).
+  Прочие методы → **405** + `Allow: GET, POST` (SRS DAT-06).
+- `POST /api/files` — `requestId` **обязателен** (SRS Write intent, 400); `idemLog` (100),
+  повтор с тем же `requestId` → из журнала; `ErrUnknownResult` → 503.
+- `GET /api/options` — `{"root":"<alias>","mode":"ro|rw","variant":"goRO|...","version":"0.1.8","endpoints":[...]}`.
+- `GET /api/events` — **SSE** (`text/event-stream`): `?topic=a,b` (пусто = `*`), `?lastId=N` (replay из ring),
+  `?wait=25s` — **long-polling** (200 JSON-массив / 204 по таймауту). `POST` → 405.
+- `GET /api/ws` — **WebSocket** (RFC 6455, stdlib, zero deps): `?topic=&lastId=&read=0`; `GET` только (405); auth как REST.
+- `GET /api/saf` — planned (не реализовано, 404).
+- Неизвестные `/api/*` → **404** (SRS DAT-06).
+
+## 🔔 События (`events.go`)
+
+`Bus` — in-memory шина: `subs map[string][]chan Event`, `ring` (100), `nextID`.
+- `Emit(topic, data any)` — создаёт `Event{ID, Topic, TS, Data}`, кладёт в ring, шлёт в `subs[topic]` + `subs["*"]`
+  (дедуп каналов, неблокирующе: `select/default`).
+- `Subscribe(topics, lastID)` — подписка; `lastID > 0` → replay из ring (для `"*"` — все, для топика — по `e.Topic`).
+- **Топики** — любые строки (`file` сейчас; `log`, `build`, `repo` — без правок `Bus`). `"*"` — wildcard.
+- **Транспорт** — три представления одного `Bus`: SSE, long-polling и WebSocket.
+- `Emit("file", {"path": ...})` — на успешный `POST /api/files` (после `Save`, до `idemPut`).
+
+## 🌐 WebSocket (`ws.go`, stdlib, zero deps)
+
+- **Handshake**: `Sec-WebSocket-Key` → `Sec-WebSocket-Accept` (SHA-1 + GUID), `101 Switching Protocols`, version 13.
+- **Фреймы**: 7/16/64-bit длина, mask/unmask (клиент обязан маскировать), `wsReadMessage` склеивает фрагменты (`0x0`).
+- **`wmu sync.Mutex`** — сериализация записи (горутина чтения + основной цикл + ping).
+- **`?read=0`** — CloseRead: клиент только слушает, читающая горутина не запускается.
+- **Close** — код/причина из `0x8` (`1000` normal, `1009` message too big) в лог; overflow → `closeWith(1009)`.
+- **`maxFrameSize`** (1 MiB) + overflow-проверка `ln > math.MaxInt32` до `make` (CVE-2020-27813).
+- **`sync.Pool`** для payload-буферов (zero-alloc). **Ping** — своя горутина (`30s`).
 
 ## 🔐 Безопасность
 
@@ -28,23 +80,36 @@
 - `/api/options`: `mode`, `variant`, `version`, `root` (alias, не абсолютный путь), `endpoints` (вкл. `/api/ws`).
 - `/api/ws`: `GET` только (иначе 405); auth — как REST (401 без Bearer); `?token=` → 401.
 
+## 📡 IPC v1 (Go ↔ Java, `safblob`)
+
+Контракт — `docs/IPC-v1.md`:
+- Заголовок: `<op> <relLen> <rel>\n`, `relLen` — байты UTF-8; `rel` читается ровно `relLen` байт.
+- `READ`/`WRITE`: `<op> <relLen> <rel> <off> <len>\n` + тело для `WRITE`.
+- `LIST 0` = корень; ответ: `OK <n>\n` + данные или `ERR <code> <msg>\n`.
+- Побайтовый разбор (`readToken`/`readNBytes`), **не** `split(" ")`.
+
 ## 📊 Статус (v0.1.8)
 
 - **5 APK**: `base`, `goRO`, `goRW`, `webRO`, `webRW` (разные package names — ставятся одновременно).
-- **IPC v1** (`docs/IPC-v1.md`): длина-префикс + UTF-8 поле; `LIST 0` = корень; `ERR <code> <msg>`.
+- **IPC v1**: длина-префикс + UTF-8 поле; `LIST 0` = корень; `ERR <code> <msg>`.
 - **RO-семантика**: `goRO`/`webRO` → `405` на `POST /api/files` (`readOnlyRepo`, `ErrReadOnly`).
-- **Тесты**: `make tests` — всё зелёное. Критерий Хиппа (RED→GREEN) — `tests/*.py` + `BUGS.md`.
+- **Тесты**: `make tests` — всё зелёное.
 - **Web demos**: `make demo-webRO` / `demo-webRW` — WebView + `/ui/*` (embed) + токен из `/`.
 - **`-root` fix**: RO-варианты читают `getExternalFilesDir()/content`.
 - **`make help`** — список целей.
 - **SSE + long-polling** (`/api/events`): `Bus` (ring 100, топики, wildcard `*`, `lastId` replay);
   `?topic=file|log|*` (пусто = все), `?lastId=N` (400 на не-int), `?wait=25s` (long-poll: 200 JSON / 204).
 - **Идемпотентность** (`BUG-014`): `requestId` обязателен, `idemLog` (100), `ErrUnknownResult` → 503.
-- **WebSocket** (`/api/ws`, stdlib, **zero deps**): handshake (RFC 6455), фреймы (mask/unmask),
-  `wmu` (goroutine-safe запись), `?read=0` (CloseRead), close-код в лог, `maxFrameSize` + overflow (CVE-2020-27813),
-  `sync.Pool` (zero-alloc), ping-горутина, `wsReadMessage` (фрагментация 0x0), close 1009 при overflow.
-  `?topic=&lastId=` — как у SSE/long-poll.
+- **WebSocket** (`/api/ws`, stdlib, zero deps): UC-WS-1…15 зелёные.
 - **Реестр инцидентов**: `BUGS.md` (BUG-010…019 + CFG-02).
+
+## 🧩 Философия
+
+- **100% Termux** — без ПК, без `/tmp` (`~/tmp`).
+- **Zero dependencies** — только stdlib (WS, SSE, GraphQL — своими руками).
+- **Универсальность** — любой топик, любой транспорт, один `Bus`.
+- **RO-семантика на сборке** — `goRO` физически не может писать.
+- **Хипп** — любая ошибка → тест; фикс без теста не принимается.
 
 ## 📚 Документация
 
