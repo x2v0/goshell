@@ -181,13 +181,15 @@ Java принимает `LIST` без rel как корень. См. DAT-01.
 все остальные методы → `dir := ...; repo.List(...)`. `/api/saf` в `setupMux` отсутствует.
 `/api/options` → `map` из `root` + `endpoints` (без mode).
 
-**Тест:** нужен (PENDING-TEST): не-POST → 405; `/api/saf` → 404;
-options содержит mode/variant/version. См. DAT-06, CFG-05.
+**Тест (в репо, RED):** `tests/api_contract.py` — на `a8eeaab`
+PUT → 200 (FAIL). GREEN: PUT/DELETE → 405, `/api/*` → 404,
+options mode/variant/version/root="content".
 
-**Фикс:** явный method switch (405), обработчик или удаление `/api/saf` из доков,
-расширить `/api/options`. См. DAT-06, CFG-05.
+**Фикс:** `main.go`: `switch r.Method` (405 + `Allow`), `/api/` catch-all (404),
+`/api/options` → mode/variant/version/root=alias; `variant_*.go` (4 файла,
+build tags); `ARCHITECTURE.md` `/api/saf` → planned. См. DAT-06, CFG-05.
 
-**Статус:** открыт (PENDING-TEST, code-derived).
+**Статус:** фикс (v0.1.7), GREEN (api_contract.py).
 
 ---
 

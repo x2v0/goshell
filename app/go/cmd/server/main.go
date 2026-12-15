@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"path/filepath"
 	"os"
 	"strings"
 	"sync"
@@ -18,6 +19,8 @@ import (
 var logMu sync.Mutex
 var logBuf []string
 var logMax = 500
+
+const version = "0.1.6"
 
 type ringWriter struct{}
 
@@ -63,7 +66,8 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 	}))
 
 	mux.HandleFunc("/api/files", auth(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
+		switch r.Method {
+		case http.MethodPost:
 			var body struct {
 				Path    string `json:"path"`
 				Content string `json:"content"`
@@ -82,7 +86,7 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 			}
 			w.WriteHeader(http.StatusOK)
 			return
-		}
+		case http.MethodGet:
 		dir := r.URL.Query().Get("dir")
 		entries, err := repo.List(r.Context(), dir)
 		if err != nil {
@@ -91,14 +95,24 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(entries)
+		default:
+			w.Header().Set("Allow", "GET, POST")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
 	}))
 
 	mux.HandleFunc("/api/options", auth(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"root":      root,
+			"root":      filepath.Base(root),
+			"mode":      mode,
+			"variant":   variant,
+			"version":   version,
 			"endpoints": []string{"/api/logs", "/api/files", "/api/options"},
 		})
+	}))
+	mux.HandleFunc("/api/", auth(func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
 	}))
 
 	setupUI(mux, token)

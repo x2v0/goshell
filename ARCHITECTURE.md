@@ -21,4 +21,4 @@
 - `GET /api/logs`
 - `GET /api/files`
 - `GET /api/options`
-- `GET /api/saf` (только RW)
+- `GET /api/saf` — planned (не реализовано, 404).
