@@ -202,14 +202,15 @@ build tags); `ARCHITECTURE.md` `/api/saf` → planned. См. DAT-06, CFG-05.
 `while (totalRead < len) { int n = body.read(buf, 0, toRead); if (n <= 0) break; os.write(buf, 0, n); totalRead += n; }`
 после цикла — безусловный `out.write("OK 0\n")`. Аналог BUG-011, но в SAF-ветке.
 
-**Тест:** нужен (PENDING-TEST): `WRITE` в SAF-ветке с телом короче `<len>` → `ERR incomplete`,
-файл не изменён. См. IPC-v1 §4 WRITE, WRT-04.
+**Тест (в репо):** `tests/probe_java.py` J10 — readExact (incomplete → null,
+exact → abcde, 3 → abc). **PENDING-DEVICE:** SAF `handleWrite` целиком
+(ContentResolver — на устройстве).
 
 **Фикс:** `if (totalRead < len) { writeErr(out, "incomplete"); return; }` до `OK 0`;
 для SAF — не открывать `openOutputStream("wt")` до проверки длины либо
 писать во временный и подменять после сверки. См. WRT-04, WRT-05.
 
-**Статус:** открыт (PENDING-TEST, code-derived).
+**Статус:** фикс (v0.1.8), PENDING-DEVICE (probe_java J10 — readExact).
 
 ## BUG-018: docUriForRel бросает IOException — молчаливый обрыв
 

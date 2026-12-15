@@ -31,6 +31,10 @@ def block(start_marker, end_marker):
     e = find(end_marker) if end_marker else len(lines)
     return lines[s:e]
 
+# readExact (BUG-017, SAF) — читает ровно len байт, при недоборе null
+saf_io = block("private static byte[] readExact", "private void handleWrite")
+assert saf_io, "пустой блок readExact"
+
 # safHandle + handleLocal (без handleSaf — он зовёт handleList/Attr/Read/Write,
 # которых нет; для J3/J4/J6/J7/J9 хватает handleLocal)
 core = block("private void safHandle", "private void handleSaf")
@@ -95,13 +99,21 @@ public class Probe {
         }
       }
     }
+
+    // J10: readExact (BUG-017, SAF) — incomplete / exact / ok
+    byte[] a = Probe.readExact(new ByteArrayInputStream("abc".getBytes(StandardCharsets.UTF_8)), 5);
+    System.out.println("CASE 10 REPLY " + (a == null ? "null" : "len=" + a.length));
+    byte[] b = Probe.readExact(new ByteArrayInputStream("abcde".getBytes(StandardCharsets.UTF_8)), 5);
+    System.out.println("CASE 10 EXACT " + (b == null ? "null" : new String(b, StandardCharsets.UTF_8)));
+    byte[] c = Probe.readExact(new ByteArrayInputStream("abc".getBytes(StandardCharsets.UTF_8)), 3);
+    System.out.println("CASE 10 OK " + (c == null ? "null" : new String(c, StandardCharsets.UTF_8)));
   }
 
   // __METHODS__
 }
 """
 
-methods = "\n".join(core) + "\n" + "\n".join(io)
+methods = "\n".join(core) + "\n" + "\n".join(io) + "\n" + "\n".join(saf_io)
 probe_src = probe.replace("  // __METHODS__", methods)
 
 # --- assertions на v1-поведение ---
@@ -142,4 +154,9 @@ expect("CASE 4 DISK part.md" not in out,
 expect("CASE 5 DISK \u0442.md [97, 98, 99]" in out,
        "J9: т.md сохранён с правильным именем")
 
+
+# J10: readExact (BUG-017, SAF)
+expect("CASE 10 REPLY null" in out, "J10: readExact incomplete -> null")
+expect("CASE 10 EXACT abcde" in out, "J10: readExact exact -> abcde")
+expect("CASE 10 OK abc" in out, "J10: readExact 3 bytes -> abc")
 print("=== PROBE_JAVA: ALL PASSED ===")

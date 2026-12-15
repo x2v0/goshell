@@ -374,18 +374,26 @@ public class ServerService extends Service {
         out.flush();
     }
 
+    private static byte[] readExact(InputStream body, long len) throws IOException {
+        int n = (int) len;
+        byte[] all = new byte[n];
+        int total = 0;
+        while (total < n) {
+            int r = body.read(all, total, n - total);
+            if (r <= 0) break;
+            total += r;
+        }
+        if (total < n) return null;   // incomplete
+        return all;
+    }
+
     private void handleWrite(OutputStream out, Uri tree, String rel, long len, InputStream body) throws IOException {
+        byte[] all = readExact(body, len);
+        if (all == null) { writeErr(out, "incomplete", "short body"); return; }
         Uri docUri = docUriForRel(tree, rel);
         try (OutputStream os = getContentResolver().openOutputStream(docUri, "wt")) {
             if (os == null) { writeErr(out, "cannot open for write: " + rel); return; }
-            byte[] buf = new byte[8192]; long totalRead = 0;
-            while (totalRead < len) {
-                int toRead = (int) Math.min(buf.length, len - totalRead);
-                int n = body.read(buf, 0, toRead);
-                if (n <= 0) break;
-                os.write(buf, 0, n);
-                totalRead += n;
-            }
+            os.write(all);
         }
         out.write("OK 0\n".getBytes(StandardCharsets.UTF_8));
         out.flush();
