@@ -328,20 +328,35 @@ func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 		return nil, repository.ErrNotFound
 	}
 	r.contentMu.Lock()
+	var etag string
+	var cachedData []byte
 	if r.contentCache != nil {
-		if e, ok := r.contentCache[p]; ok && time.Now().Before(e.exp) {
-			data := append([]byte(nil), e.data...)
-			r.contentMu.Unlock()
-			return data, nil
+		if e, ok := r.contentCache[p]; ok {
+			if time.Now().Before(e.exp) {
+				data := append([]byte(nil), e.data...)
+				r.contentMu.Unlock()
+				return data, nil
+			}
+			etag = e.etag
+			cachedData = append([]byte(nil), e.data...)
 		}
 	}
 	r.contentMu.Unlock()
 	if err := r.ensureBranch(ctx); err != nil {
 		return nil, err
 	}
-	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s", r.owner, r.repo, p, r.branch))
+	body, code, ne, err := r.doETag(ctx, "GET", fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s", r.owner, r.repo, p, r.branch), etag)
 	if err != nil {
 		return nil, err
+	}
+	if code == 304 && cachedData != nil {
+		r.contentMu.Lock()
+		if r.contentCache == nil {
+			r.contentCache = map[string]contentEntry{}
+		}
+		r.contentCache[p] = contentEntry{etag: ne, data: cachedData, exp: time.Now().Add(ttlContent)}
+		r.contentMu.Unlock()
+		return cachedData, nil
 	}
 	if code == 404 {
 		return nil, repository.ErrNotFound
@@ -356,16 +371,23 @@ func (r *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 	if cr.Message != "" {
 		return nil, fmt.Errorf("github: %s", cr.Message)
 	}
+	var data []byte
 	if cr.Encoding == "base64" {
-		return base64.StdEncoding.DecodeString(strings.ReplaceAll(cr.Content, "\n", ""))
+		d, derr := base64.StdEncoding.DecodeString(strings.ReplaceAll(cr.Content, "\n", ""))
+		if derr != nil {
+			return nil, derr
+		}
+		data = d
+	} else {
+		data = []byte(cr.Content)
 	}
 	r.contentMu.Lock()
 	if r.contentCache == nil {
 		r.contentCache = map[string]contentEntry{}
 	}
-	r.contentCache[p] = contentEntry{data: append([]byte(nil), []byte(cr.Content)...), exp: time.Now().Add(ttlContent)}
+	r.contentCache[p] = contentEntry{etag: ne, data: append([]byte(nil), data...), exp: time.Now().Add(ttlContent)}
 	r.contentMu.Unlock()
-	return []byte(cr.Content), nil
+	return data, nil
 }
 
 func (r *Repo) Save(ctx context.Context, path string, data []byte) error {
