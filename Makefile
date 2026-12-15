@@ -1,4 +1,4 @@
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc
 
 BUILD_DIR := build
 
@@ -119,8 +119,7 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW  ## Run all (Go unit + Python integration)
-
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc  ## Run all (Go unit + Python integration)
 tests-web: test-webRO test-webRW  ## Run web tests only
 
 test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
@@ -186,3 +185,9 @@ test-webRW: $(BUILD_DIR)/server_web_rw  ## Test webRW (web UI + RW: POST -> 200)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/mock_saf.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/mock_saf.pid
+
+test-ipc:  ## Run IPC v1 RED tests (probe_java + bridge_api, BUG-010..013)
+	@echo "=== probe_java (safHandle/handleLocal) ==="
+	@python3 tests/probe_java.py
+	@echo "=== bridge_api (Go safblob + Java handleLocal) ==="
+	@python3 tests/bridge_api.py

@@ -51,3 +51,210 @@
 однажды перестанет перезаписывать `jniLibs`, тест упадёт на `SHARED sha256`).
 
 **Статус:** не баг (v0.1.5).
+
+---
+
+## BUG-010: safHandle разбивает строку по пробелу — J3/J4/J6/J9
+
+**Симптом:** `LIST sample A` → `OK 0` (пустой список); `LIST тест` → `OK 0`;
+`WRITE two words.md 0 3` → `OK 0`, на диске `two []`; `WRITE т.md` → `OK 0`,
+на диске `Ñ\x82.md [97,98,99]`.
+
+**Причина:** `android/ServerService.java` `safHandle`:
+`String[] parts = line.split(" "); String rel = parts[1];`
+Пробел в имени режет путь; `parts.length < 2` для `LIST ` (пустой dir);
+`readLine` читает байты как `char` (`sb.append((char) c)`) — UTF-8 `D1 82`
+превращается в два `char` → двойное кодирование.
+
+**Тест (внешний):** `probe.py` J3, J4, J6, J9 (`java-results.txt`).
+
+**Тест (в репо, RED):** `tests/probe_java.py` — падает на `a8eeaab`
+(CASE 1 `OK 0`, CASE 3 `two []`, CASE 5 `Ñ\x82.md`). GREEN: имена с пробелом
+и кириллицей сохраняются байт-в-байт.
+
+**Фикс:** длина-префикс (или таб-разделитель) + путь как одно UTF-8 поле;
+`readLine` → `InputStreamReader(in, UTF_8)` (или читать байты до `\n`).
+См. IPC-02.
+
+**Статус:** фикс (v0.1.6), GREEN (probe_java J3/J4/J6/J9).
+
+## BUG-011: короткое чтение тела WRITE — нулевой хвост (J7)
+
+**Симптом:** `WRITE part.md 0 5` + 3 байта → `OK 0`, на диске
+`[97,98,99,0,0]`.
+
+**Причина:** `handleLocal` `case "WRITE"`:
+`byte[] wbuf = new byte[(int) wlen]; while (total < wlen) { r=in.read(...); if (r<=0) break; total+=r; } fos.write(wbuf);`
+`total` не используется при записи — буфер уходит целиком с нулевым хвостом.
+
+**Тест (внешний):** `probe.py` J7 (`java-results.txt`).
+
+**Тест (в репо, RED):** `tests/probe_java.py` CASE 4 — падает на `a8eeaab`
+(`part.md [97,98,99,0,0]` при `OK 0`). GREEN: неполное тело → `ERR incomplete`,
+файл не меняется.
+
+**Фикс:** `if (total < wlen) { writeErr(out, "incomplete"); return; }` **до**
+`f.getParentFile().mkdirs()` и `new FileOutputStream(f)` (файл не создаётся при недоборе).
+См. WRT-04 (success только после сверки длины).
+
+**Статус:** фикс (v0.1.6), GREEN (probe_java CASE 4).
+
+## BUG-012: LIST создаёт каталоги (mkdirs) — E3 рост дерева
+
+**Симптом:** `GET ?dir=sample A` → 200 `[]`; `GET after` → 200, **7 записей**
+вместо 2 (`/тест`, `/sample`, `/two`, `/sample A`, `/Ñ\x82ÐµÑ\x81Ñ\x82`, `/Ñ\x82.md`).
+
+**Причина:** `handleLocal` `case "LIST"`: `if (!f.exists()) f.mkdirs();`
+Просмотр списка создаёт отсутствующие каталоги — побочный эффект.
+
+**Тест (внешний):** `bridge.py` MODE java, `GET after` (`bridge-results.txt`).
+
+**Тест (в репо, RED):** `tests/bridge_api.py` — падает на `a8eeaab`
+(`GET after` -> 7 записей вместо 5). GREEN: `LIST` не создаёт каталогов,
+`not found` для отсутствующих.
+
+**Фикс:** `if (!f.exists()) { writeErr(out, "not found: " + rel); return; }` без `mkdirs`.
+См. DAT-02 (listing без побочных эффектов).
+
+**Статус:** фикс (v0.1.6), GREEN (bridge_api GET after = 5).
+
+## BUG-013: `GET /api/files` без dir → 500; `dir=/` → ведущий `/`
+
+**Симптом:** `GET /api/files` (no dir) → 500 `safblob: bad request`;
+`GET ?dir=/` → 200 `['/тест', '/sample A']` (ведущий `/`);
+`GET ?dir=sample A` → 200 `[]`.
+
+**Причина:** `safblob.go` `List`: `io.WriteString(c.conn, "LIST "+dir+"\n")` —
+при `dir=""` шлёт `"LIST \n"`, Java `split(" ")` → `parts.length=1` → `ERR bad request`.
+При `dir="/"`: `strings.TrimSuffix("/","/") + "/" + parts[0]` = `"/" + parts[0]` — ведущий `/`,
+форма пути отличается от `dir=""`.
+
+**Тест (внешний):** `bridge.py` MODE java, `GET` и `GET ?dir=/` (`bridge-results.txt`).
+
+**Тест (в репо, RED):** `tests/bridge_api.py` — падает на `a8eeaab`
+(`GET /api/files` -> 500). GREEN: три формы корня совпадают.
+
+**Фикс:** `safblob.go` шлёт `LIST /` при `dir==""` (или нормализует dir);
+Java принимает `LIST` без rel как корень. См. DAT-01.
+
+**Статус:** фикс (v0.1.6), GREEN (bridge_api 200 / без /).
+
+## BUG-014: `withConn` слепой повтор WRITE при ошибке транспорта
+
+**Симптом (потенциальный):** `Save` может записать дважды при ошибке
+транспорта — повтор `fn()` после `closeLocked` + `dialLocked`.
+
+**Причина:** `safblob.go` `withConn`:
+`err := fn(); if err == nil { return nil }; c.closeLocked(); ... return fn()`
+Повтор без сверки результата по ID (WRT-06).
+
+**Тест:** нужен (PENDING-TEST): оборвать соединение после WRITE, переподключиться,
+проверить число закоммиченных ревизий.
+
+**Фикс:** request ID + сверка перед повтором; статус «результат неизвестен»
+блокирует слепой повтор. См. WRT-06.
+
+**Статус:** открыт (PENDING-TEST, code-derived).
+
+## BUG-015: пустой token отключает auth
+
+**Симптом (потенциальный):** `-token ""` → все запросы проходят без `Authorization`.
+
+**Причина:** `main.go` `auth`:
+`if token == "" { h(w, r); return }` — проверка отключена.
+
+**Тест:** нужен (PENDING-TEST): старт с пустым токеном → Blocked / отказ,
+отсутствие активного listener. См. API-03.
+
+**Фикс:** отказ старта при пустом токене (или явный режим с предупреждением).
+См. API-03.
+
+**Статус:** открыт (PENDING-TEST, code-derived).
+
+## BUG-016: не-POST → List; `/api/saf` нет; options без mode
+
+**Симптом (потенциальный):** `PUT`/`DELETE` на `/api/files` идут в ветку списка;
+`/api/saf` описан в `ARCHITECTURE.md`, обработчика нет;
+`/api/options` не содержит `mode`/`variant`/`version`.
+
+**Причина:** `main.go` `setupMux`: `if r.Method == http.MethodPost { ... }` —
+все остальные методы → `dir := ...; repo.List(...)`. `/api/saf` в `setupMux` отсутствует.
+`/api/options` → `map` из `root` + `endpoints` (без mode).
+
+**Тест:** нужен (PENDING-TEST): не-POST → 405; `/api/saf` → 404;
+options содержит mode/variant/version. См. DAT-06, CFG-05.
+
+**Фикс:** явный method switch (405), обработчик или удаление `/api/saf` из доков,
+расширить `/api/options`. См. DAT-06, CFG-05.
+
+**Статус:** открыт (PENDING-TEST, code-derived).
+
+---
+
+## BUG-017: handleWrite (SAF) — OK 0 при недоборе тела
+
+**Симптом (потенциальный):** `handleWrite` в SAF-ветке при недоборе тела
+пишет `OK 0` вместо `ERR incomplete`; файл может остаться частичным.
+
+**Причина:** `ServerService.java` `handleWrite`:
+`while (totalRead < len) { int n = body.read(buf, 0, toRead); if (n <= 0) break; os.write(buf, 0, n); totalRead += n; }`
+после цикла — безусловный `out.write("OK 0\n")`. Аналог BUG-011, но в SAF-ветке.
+
+**Тест:** нужен (PENDING-TEST): `WRITE` в SAF-ветке с телом короче `<len>` → `ERR incomplete`,
+файл не изменён. См. IPC-v1 §4 WRITE, WRT-04.
+
+**Фикс:** `if (totalRead < len) { writeErr(out, "incomplete"); return; }` до `OK 0`;
+для SAF — не открывать `openOutputStream("wt")` до проверки длины либо
+писать во временный и подменять после сверки. См. WRT-04, WRT-05.
+
+**Статус:** открыт (PENDING-TEST, code-derived).
+
+## BUG-018: docUriForRel бросает IOException — молчаливый обрыв
+
+**Симптом (потенциальный):** `LIST`/`READ`/`ATTR` на отсутствующий путь в SAF-ветке →
+`IOException("not found: ...")` → `safHandle` ловит `Exception` → `logv` →
+**ответа нет** → Go висит до таймаута.
+
+**Причина:** `docUriForRel` бросает `IOException` при отсутствующем сегменте;
+`safHandle` `catch (Exception e) { logv("saf handle failed: " + e); }` —
+не пишет `ERR` в `out`.
+
+**Тест:** нужен (PENDING-TEST): `LIST`/`READ` отсутствующего пути в SAF-ветке →
+`ERR not found` в ответе, не таймаут. См. IPC-v1 §4.
+
+**Фикс:** в `safHandle` `catch` писать `writeErr(out, "not found")` (или код по типу);
+`docUriForRel` — не бросать, возвращать null/спец-ошибку. См. IPC-v1 §3 (коды).
+
+**Статус:** открыт (PENDING-TEST, code-derived).
+
+## BUG-019: API принимает `?token=` в query (SRS API-02 запрещает)
+
+**Симптом (потенциальный):** `GET /api/files?token=<t>` проходит авторизацию;
+SRS API-02 требует только `Authorization` header, query credentials disallowed.
+
+**Причина:** `main.go` `auth`:
+`t = r.URL.Query().Get("token")` — fallback на query.
+
+**Тест:** нужен (PENDING-TEST): запрос только с `?token=` → 401.
+См. API-02, API-04 (секрет не в URL).
+
+**Фикс:** убрать query-fallback; только `Authorization: Bearer`. См. API-02, API-04.
+
+**Статус:** открыт (PENDING-TEST, code-derived).
+
+## CFG-02: process.pid() — API 37.2+ при minApi 26
+
+**Симптом (потенциальный):** `startServer()` вызывает `process.pid()`;
+Android указывает метод в публичном API с уровня 37.2. На API 26 возможен
+сбой при выполнении или ошибка сборки со старыми SDK.
+
+**Причина:** `ServerService.java` `startServer()`:
+`logv("server started pid=" + process.pid());` — необязательный вызов.
+
+**Тест:** нужен (PENDING-DEVICE): DEX-инспекция + старт на API 26/34/36
+(4 и 16 КБ). См. CFG-02.
+
+**Фикс:** удалить `process.pid()` из лога (или заменить на `Process`-независимый
+идентификатор). См. CFG-02.
+
+**Статус:** открыт (PENDING-DEVICE, code-derived).

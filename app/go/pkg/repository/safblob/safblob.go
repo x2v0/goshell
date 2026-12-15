@@ -82,6 +82,9 @@ func (c *Repo) readStatusLocked() (string, error) {
 		if strings.Contains(msg, "not found") {
 			return "", repository.ErrNotFound
 		}
+		if strings.Contains(msg, "incomplete") {
+			return "", repository.ErrIncomplete
+		}
 		return "", fmt.Errorf("safblob: %s", msg)
 	default:
 		return "", fmt.Errorf("safblob: malformed response: %q", resp)
@@ -91,7 +94,7 @@ func (c *Repo) readStatusLocked() (string, error) {
 func (c *Repo) List(ctx context.Context, dir string) ([]repository.Entry, error) {
 	var out []repository.Entry
 	err := c.withConn(ctx, func() error {
-		if _, werr := io.WriteString(c.conn, "LIST "+dir+"\n"); werr != nil {
+		if _, werr := io.WriteString(c.conn, fmt.Sprintf("LIST %d %s\n", len(dir), dir)); werr != nil {
 			return fmt.Errorf("safblob: write LIST: %w", werr)
 		}
 		header, rerr := c.readStatusLocked()
@@ -116,8 +119,9 @@ func (c *Repo) List(ctx context.Context, dir string) ([]repository.Entry, error)
 			size, _ := strconv.ParseInt(parts[1], 10, 64)
 			mt, _ := strconv.ParseInt(parts[2], 10, 64)
 			path := parts[0]
-			if dir != "" {
-				path = strings.TrimSuffix(dir, "/") + "/" + parts[0]
+			d := strings.TrimSuffix(dir, "/")
+			if d != "" {
+				path = d + "/" + parts[0]
 			}
 			out = append(out, repository.Entry{
 				Path:    path,
@@ -140,7 +144,7 @@ func (c *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 	for {
 		var chunk []byte
 		err := c.withConn(ctx, func() error {
-			if _, werr := io.WriteString(c.conn, fmt.Sprintf("READ %s %d 32768\n", path, offset)); werr != nil {
+			if _, werr := io.WriteString(c.conn, fmt.Sprintf("READ %d %s %d 32768\n", len(path), path, offset)); werr != nil {
 				return fmt.Errorf("safblob: write READ: %w", werr)
 			}
 			header, rerr := c.readStatusLocked()
@@ -171,7 +175,7 @@ func (c *Repo) Get(ctx context.Context, path string) ([]byte, error) {
 
 func (c *Repo) Save(ctx context.Context, path string, data []byte) error {
 	return c.withConn(ctx, func() error {
-		if _, werr := io.WriteString(c.conn, fmt.Sprintf("WRITE %s 0 %d\n", path, len(data))); werr != nil {
+		if _, werr := io.WriteString(c.conn, fmt.Sprintf("WRITE %d %s 0 %d\n", len(path), path, len(data))); werr != nil {
 			return fmt.Errorf("safblob: write WRITE: %w", werr)
 		}
 		if _, werr := c.conn.Write(data); werr != nil {

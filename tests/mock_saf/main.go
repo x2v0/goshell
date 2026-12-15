@@ -28,17 +28,64 @@ func main() {
 	}
 }
 
+func readToken(r *bufio.Reader, delim byte) (string, error) {
+	var sb strings.Builder
+	for {
+		b, err := r.ReadByte()
+		if err != nil {
+			if sb.Len() == 0 {
+				return "", err
+			}
+			return sb.String(), nil
+		}
+		if b == delim {
+			return sb.String(), nil
+		}
+		sb.WriteByte(b)
+	}
+}
+
+func readNBytes(r io.Reader, n int) ([]byte, error) {
+	buf := make([]byte, n)
+	_, err := io.ReadFull(r, buf)
+	return buf, err
+}
+
 func handle(c net.Conn) {
 	defer c.Close()
 	r := bufio.NewReader(c)
 	w := bufio.NewWriter(c)
 	for {
-		line, err := r.ReadString('\n')
+		op, err := readToken(r, ' ')
 		if err != nil {
 			return
 		}
-		parts := strings.Split(strings.TrimSpace(line), " ")
-		switch parts[0] {
+		relLenStr, err := readToken(r, ' ')
+		if err != nil {
+			fmt.Fprintf(w, "ERR bad request\n")
+			w.Flush()
+			return
+		}
+		relLen, _ := strconv.Atoi(strings.TrimSpace(relLenStr))
+		relBytes, err := readNBytes(r, relLen)
+		if err != nil {
+			fmt.Fprintf(w, "ERR bad request\n")
+			w.Flush()
+			return
+		}
+		rel := string(relBytes)
+
+		var off, size int
+		if op == "READ" || op == "WRITE" {
+			offStr, _ := readToken(r, ' ')
+			lenStr, _ := readToken(r, '\n')
+			off, _ = strconv.Atoi(strings.TrimSpace(offStr))
+			size, _ = strconv.Atoi(strings.TrimSpace(lenStr))
+		} else {
+			readToken(r, '\n')
+		}
+
+		switch op {
 		case "LIST":
 			mu.Lock()
 			fmt.Fprintf(w, "OK 1\n")
@@ -47,27 +94,31 @@ func handle(c net.Conn) {
 			mu.Unlock()
 		case "READ":
 			mu.Lock()
-			rel := parts[1]
 			if data, ok := files[rel]; ok {
-				fmt.Fprintf(w, "OK %d\n", len(data))
-				w.Write(data)
+				end := off + size
+				if end > len(data) { end = len(data) }
+				chunk := data[off:end]
+				fmt.Fprintf(w, "OK %d\n", len(chunk))
+				w.Write(chunk)
 			} else {
 				fmt.Fprintf(w, "ERR not found\n")
 			}
 			w.Flush()
 			mu.Unlock()
 		case "WRITE":
-			rel := parts[1]
-			size, _ := strconv.Atoi(parts[3])
-			data := make([]byte, size)
-			io.ReadFull(r, data)
+			data, err := readNBytes(r, size)
+			if err != nil {
+				fmt.Fprintf(w, "ERR incomplete\n")
+				w.Flush()
+				return
+			}
 			mu.Lock()
 			files[rel] = data
 			mu.Unlock()
 			fmt.Fprintf(w, "OK 0\n")
 			w.Flush()
 		default:
-			fmt.Fprintf(w, "ERR unknown\n")
+			fmt.Fprintf(w, "ERR unsupported\n")
 			w.Flush()
 		}
 	}

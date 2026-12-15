@@ -23,6 +23,7 @@ type RefreshResult struct {
 var (
 	ErrNotFound = errors.New("repository: not found")
 	ErrReadOnly = errors.New("repository: read-only")
+	ErrIncomplete = errors.New("repository: incomplete")
 )
 
 type Repository interface {

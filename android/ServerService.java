@@ -160,31 +160,50 @@ public class ServerService extends Service {
         try (LocalSocket sock = s;
              BufferedInputStream in = new BufferedInputStream(sock.getInputStream());
              OutputStream out = sock.getOutputStream()) {
-            String line = readLine(in);
-            if (line == null) return;
-            String[] parts = line.split(" ");
-            if (parts.length < 2) { writeErr(out, "bad request"); return; }
-            String op = parts[0];
-            String rel = parts[1];
-            
-            if (currentTree == null) {
-                handleLocal(out, in, op, rel, parts);
+            String op = readToken(in, (char) ' ');
+            if (op == null) return;
+            String relLenStr = readToken(in, (char) ' ');
+            if (relLenStr == null) { writeErr(out, "bad request", "no relLen"); return; }
+            int relLen;
+            try { relLen = Integer.parseInt(relLenStr.trim()); }
+            catch (NumberFormatException e) { writeErr(out, "bad request", "relLen"); return; }
+            if (relLen < 0 || relLen > 4096) { writeErr(out, "bad request", "relLen range"); return; }
+            byte[] relBytes = readNBytes(in, relLen);
+            if (relBytes == null) { writeErr(out, "bad request", "short rel"); return; }
+            String rel = new String(relBytes, StandardCharsets.UTF_8);
+
+            long off = 0, len = 0;
+            if (op.equals("READ") || op.equals("WRITE")) {
+                int sep = in.read();   // пробел-разделитель после rel
+                if (sep != ' ') { writeErr(out, "bad request", "sep after rel"); return; }
+                String offStr = readToken(in, (char) ' ');
+                String lenStr = readToken(in, (char) '\n');
+                if (offStr == null || lenStr == null) { writeErr(out, "bad request", "no off/len"); return; }
+                try { off = Long.parseLong(offStr.trim()); len = Long.parseLong(lenStr.trim()); }
+                catch (NumberFormatException e) { writeErr(out, "bad request", "off/len"); return; }
             } else {
-                handleSaf(out, in, op, rel, parts);
+                String tail = readToken(in, (char) '\n');
+                // tail должен быть пустым (после rel сразу \n)
+            }
+
+            if (currentTree == null) {
+                handleLocal(out, in, op, rel, off, len);
+            } else {
+                handleSaf(out, in, op, rel, off, len);
             }
         } catch (Exception e) {
             logv("saf handle failed: " + e);
         }
     }
 
-    private void handleLocal(OutputStream out, InputStream in, String op, String rel, String[] parts) throws IOException {
+    private void handleLocal(OutputStream out, InputStream in, String op, String rel, long off, long len) throws IOException {
         File base = new File(getExternalFilesDir(null), "content");
         if (rel.isEmpty() || rel.equals("/")) rel = ""; else if (rel.startsWith("/")) rel = rel.substring(1);
         File f = new File(base, rel);
 
         switch (op) {
             case "LIST":
-                if (!f.exists()) f.mkdirs();
+                if (!f.exists()) { writeErr(out, "not found", rel); return; }
                 File[] files = f.listFiles();
                 if (files == null) files = new File[0];
                 out.write(("OK " + files.length + "\n").getBytes(StandardCharsets.UTF_8));
@@ -199,9 +218,7 @@ public class ServerService extends Service {
                 out.flush();
                 break;
             case "READ":
-                if (!f.exists() || f.isDirectory()) { writeErr(out, "not found: " + rel); return; }
-                long off = Long.parseLong(parts[2]);
-                long len = Long.parseLong(parts[3]);
+                if (!f.exists() || f.isDirectory()) { writeErr(out, "not found", rel); return; }
                 long fileLen = f.length();
                 long start = Math.min(off, fileLen);
                 long end = Math.min(start + len, fileLen);
@@ -221,14 +238,14 @@ public class ServerService extends Service {
                 out.flush();
                 break;
             case "WRITE":
-                long wlen = Long.parseLong(parts[3]);
-                byte[] wbuf = new byte[(int) wlen];
+                byte[] wbuf = new byte[(int) len];
                 int total = 0;
-                while (total < wlen) {
-                    int r = in.read(wbuf, total, (int) wlen - total);
+                while (total < len) {
+                    int r = in.read(wbuf, total, (int) len - total);
                     if (r <= 0) break;
                     total += r;
                 }
+                if (total < len) { writeErr(out, "incomplete", "short body"); return; }
                 f.getParentFile().mkdirs();
                 try (FileOutputStream fos = new FileOutputStream(f)) {
                     fos.write(wbuf);
@@ -237,42 +254,52 @@ public class ServerService extends Service {
                 out.flush();
                 break;
             case "ATTR":
-                if (!f.exists()) { writeErr(out, "not found"); return; }
+                if (!f.exists()) { writeErr(out, "not found", rel); return; }
                 out.write(("OK " + f.length() + " " + (f.lastModified() / 1000) + " " + (f.isDirectory() ? '1' : '0') + "\n").getBytes(StandardCharsets.UTF_8));
                 out.flush();
                 break;
             default:
-                writeErr(out, "unknown local op " + op);
+                writeErr(out, "unsupported", op);
         }
     }
 
-    private void handleSaf(OutputStream out, InputStream in, String op, String rel, String[] parts) throws IOException {
+    private void handleSaf(OutputStream out, InputStream in, String op, String rel, long off, long len) throws IOException {
         Uri tree = Uri.parse(currentTree);
         switch (op) {
             case "LIST": handleList(out, tree, rel); break;
             case "ATTR": handleAttr(out, tree, rel); break;
             case "READ":
-                long off = Long.parseLong(parts[2]); long len = Long.parseLong(parts[3]);
                 handleRead(out, tree, rel, off, len); break;
             case "WRITE":
-                long wlen = Long.parseLong(parts[3]);
-                handleWrite(out, tree, rel, wlen, in); break;
-            default: writeErr(out, "unknown saf op " + op);
+                handleWrite(out, tree, rel, len, in); break;
+            default: writeErr(out, "unsupported", op);
         }
     }
 
-    private static String readLine(InputStream in) throws IOException {
+    private static String readToken(InputStream in, char delim) throws IOException {
         StringBuilder sb = new StringBuilder();
         int c;
         while ((c = in.read()) != -1) {
-            if (c == '\n') return sb.toString();
+            if (c == delim) return sb.toString();
             sb.append((char) c);
         }
         return sb.length() == 0 ? null : sb.toString();
     }
 
-    private static void writeErr(OutputStream out, String msg) throws IOException {
-        out.write(("ERR " + msg + "\n").getBytes(StandardCharsets.UTF_8));
+    private static byte[] readNBytes(InputStream in, int n) throws IOException {
+        byte[] buf = new byte[n];
+        int off = 0;
+        while (off < n) {
+            int r = in.read(buf, off, n - off);
+            if (r <= 0) return null;
+            off += r;
+        }
+        return buf;
+    }
+
+    private static void writeErr(OutputStream out, String code, String msg) throws IOException {
+        String line = msg == null || msg.isEmpty() ? ("ERR " + code) : ("ERR " + code + " " + msg);
+        out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
     }
 
