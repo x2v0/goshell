@@ -62,6 +62,7 @@ Go: `fmt.Sprintf("LIST %d %s\n", len(dir), dir)` -> при `dir=""` -> `"LIST 0 
 | `incomplete` | тело WRITE короче `<len>` — файл **не изменён** |
 | `unsupported` | неизвестный `<op>` |
 | `readonly` | запись в RO-сборке (WRT-01) |
+| `internal` | внутренняя ошибка SAF/сокета (не `not found`/`incomplete`) |
 
 ## 4. Семантика по операциям
 

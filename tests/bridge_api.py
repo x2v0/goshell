@@ -52,7 +52,7 @@ public class Probe {
   String currentTree = null;
   File sandbox;
   File getExternalFilesDir(String ignored) { return sandbox; }
-  void handleSaf(OutputStream out, InputStream in, String op, String rel, long off, long len) {
+  void handleSaf(OutputStream out, InputStream in, String op, String rel, long off, long len) throws IpcException {
     throw new AssertionError("handleSaf not expected");
   }
   void logv(String message) { System.err.println(message); }

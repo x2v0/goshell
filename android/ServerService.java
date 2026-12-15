@@ -160,6 +160,7 @@ public class ServerService extends Service {
         try (LocalSocket sock = s;
              BufferedInputStream in = new BufferedInputStream(sock.getInputStream());
              OutputStream out = sock.getOutputStream()) {
+            try {
             String op = readToken(in, (char) ' ');
             if (op == null) return;
             String relLenStr = readToken(in, (char) ' ');
@@ -191,8 +192,14 @@ public class ServerService extends Service {
             } else {
                 handleSaf(out, in, op, rel, off, len);
             }
-        } catch (Exception e) {
-            logv("saf handle failed: " + e);
+            } catch (IpcException e) {
+                writeErr(out, e.code, e.getMessage());
+            } catch (Exception e) {
+                writeErr(out, "internal", e.toString());
+                logv("saf handle failed: " + e);
+            }
+        } catch (IOException e) {
+            logv("saf handle IO failed: " + e);
         }
     }
 
@@ -263,7 +270,12 @@ public class ServerService extends Service {
         }
     }
 
-    private void handleSaf(OutputStream out, InputStream in, String op, String rel, long off, long len) throws IOException {
+    static class IpcException extends Exception {
+        final String code;
+        IpcException(String code, String msg) { super(msg); this.code = code; }
+    }
+
+    private void handleSaf(OutputStream out, InputStream in, String op, String rel, long off, long len) throws IOException, IpcException {
         Uri tree = Uri.parse(currentTree);
         switch (op) {
             case "LIST": handleList(out, tree, rel); break;
@@ -303,14 +315,14 @@ public class ServerService extends Service {
         out.flush();
     }
 
-    private Uri docUriForRel(Uri tree, String rel) throws IOException {
+    private Uri docUriForRel(Uri tree, String rel) throws IOException, IpcException {
         if (rel == null || rel.isEmpty()) return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         String[] segs = rel.split("/");
         Uri cur = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
         for (String seg : segs) {
             if (seg.isEmpty()) continue;
             String childId = findChildId(cur, seg);
-            if (childId == null) throw new IOException("not found: " + seg);
+            if (childId == null) throw new IpcException("not found", seg);
             cur = DocumentsContract.buildDocumentUriUsingTree(tree, childId);
         }
         return cur;
