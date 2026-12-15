@@ -222,13 +222,17 @@ exact → abcde, 3 → abc). **PENDING-DEVICE:** SAF `handleWrite` целико�
 `safHandle` `catch (Exception e) { logv("saf handle failed: " + e); }` —
 не пишет `ERR` в `out`.
 
-**Тест:** нужен (PENDING-TEST): `LIST`/`READ` отсутствующего пути в SAF-ветке →
-`ERR not found` в ответе, не таймаут. См. IPC-v1 §4.
+**Тест (в репо):** SAF-ветка — `handleSaf` `throws IpcException` (компилируется
+в `probe_java.py`/`bridge_api.py` с заглушкой `throws IpcException`).
+**PENDING-DEVICE:** SAF целиком (ContentResolver — на устройстве).
 
-**Фикс:** в `safHandle` `catch` писать `writeErr(out, "not found")` (или код по типу);
-`docUriForRel` — не бросать, возвращать null/спец-ошибку. См. IPC-v1 §3 (коды).
+**Фикс:** `IpcException(code, msg)` (static class); `docUriForRel` —
+`throw new IpcException("not found", seg)`; `safHandle` — `try` внутри
+`try-with-resources` + `catch IpcException` → `writeErr(e.code, e.getMessage())`,
+`catch Exception` → `ERR internal`, внешний `catch IOException` → `logv`;
+`handleSaf` `throws IOException, IpcException`; `docs/IPC-v1.md` §3 +`internal`.
 
-**Статус:** открыт (PENDING-TEST, code-derived).
+**Статус:** фикс (v0.1.8), PENDING-DEVICE (SAF целиком на устройстве).
 
 ## BUG-019: API принимает `?token=` в query (SRS API-02 запрещает)
 
