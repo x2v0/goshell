@@ -99,6 +99,20 @@
 - `buildQuery` / `parseA` — минимальный DNS-клиент (A-запись, без внешних пакетов).
 - Подключён в `github.go`: `Transport: &http.Transport{DialContext: dns.NewDoH().DialContext}`.
 
+## 🧠 MCP (`mcp.go`, JSON-RPC 2.0, stateless `2026-07-28`)
+
+`POST /mcp` — JSON-RPC 2.0; auth как REST (`Authorization: Bearer`); `GET /mcp` → 405; без Bearer → 401.
+- **`server/discover`** — `protocolVersion` (`2026-07-28`), `serverInfo` (`goshell`, version), `capabilities.tools`.
+- **`tools/list`** — `file_list`, `file_read`, `file_write` (JSON Schema аргументов).
+- **`tools/call`** — обёртки над `repo`:
+  - `file_list(dir?)` → `repo.List` → JSON-массив;
+  - `file_read(path)` → `repo.Get` → текст (404 → `isError`, `not found`);
+  - `file_write(path, content, requestId)` → `repo.Save` + `bus.Emit("file")` + `idemPut`;
+    повтор `requestId` → `ok (idempotent replay)`; ошибка → `isError` + `idemPut` (status).
+- **Stateless** — без сессий/`Mcp-Session-Id`; `_meta` в запросе (protocolVersion, clientCapabilities).
+- **`_meta`/заголовки** — `MCP-Protocol-Version` (читается), `Mcp-Method`/`Mcp-Name` — опционально (в планах).
+- **Тест:** `test-mcp` (`tests/mcp_uc.py`, 14 PASS, port 8357).
+
 ## 🧩 Plugin-идеология (deepsick)
 
 `goshell` — **ядро** (Go server + `Repository` + Java bridge). Расширения — **рядом**, не внутри:
@@ -110,7 +124,7 @@
 | `webview-dbg` | DOM, JS, Playwright | **рядом** |
 | `dsh-deepseek` | WebView к DeepSeek | **рядом** |
 
-**Контракт:** `docs/IPC-v1.md` (Go ↔ Java), REST API (Go ↔ клиенты), MCP (Go ↔ LLM) — **в планах**.
+**Контракт:** `docs/IPC-v1.md` (Go ↔ Java), REST API (Go ↔ клиенты), MCP (`/mcp` — JSON-RPC 2.0, stateless `2026-07-28`).
 
 **YAML:** только `wta-*.yaml` (описание APK). **Не** вводим `plugins/*.yaml` — это дублирует.
 

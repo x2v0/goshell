@@ -22,7 +22,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 
 ## 🧪 Тесты
 
-    make tests     # 15 целей: Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + sse + events + ws + github + github-write + github-cache (mock)
+    make tests     # 16 целей: Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract + idem + sse + events + ws + github + github-write + github-cache + mcp (mock)
     make test-github-real        # GitHub read: x2v0/goshell (сеть, DoH — без VPN)
     make test-github-write-real  # GitHub write: commit в ветку goshell-test (сеть, GITHUB_TOKEN)
 
@@ -31,7 +31,8 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 `test-contract` (`api_contract`), `test-idem` (`write_idempotency`),
 `test-sse` (`events_sse`, UC-1), `test-events` (`events_uc`, UC-2…UC-8),
 `test-ws` (`ws_uc`, UC-WS-1…15), `test-github` (`github_repo`, mock API),
-`test-github-write` (`github_write`, mock PUT), `test-github-cache` (`github_cache`, TTL 60s).
+`test-github-write` (`github_write`, mock PUT), `test-github-cache` (`github_cache`, TTL 60s),
+`test-mcp` (`mcp_uc`, /mcp — 14 PASS).
 `test-github-real` (`github_goshell`, реальный x2v0/goshell, сеть) — вне `tests:`.
 
 Критерий Хиппа: любая ошибка → тест (RED→GREEN). Реестр — `BUGS.md` (BUG-010…019 + CFG-02).
@@ -88,6 +89,16 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
   Нужен, когда UDP/53 заблокирован (мобильные сети, VPN split). `DialContext` для `http.Transport`, кэш 5m, fallback на `net.Dialer`.
 - **Пример:** `github://x2v0/goshell` — читает `README.md`, `BUGS.md` без VPN (DoH).
 
+## 🧠 MCP (`/mcp`, JSON-RPC 2.0, stateless 2026-07-28)
+
+- **POST /mcp** — JSON-RPC 2.0; auth как REST (Bearer); `GET /mcp` → 405; без Bearer → 401.
+- **`server/discover`** — `protocolVersion` (`2026-07-28`), `serverInfo` (`goshell`, `0.1.8`), `capabilities.tools`.
+- **`tools/list`** — `file_list`, `file_read`, `file_write` (JSON Schema аргументов).
+- **`tools/call`** — обёртки над `repo`: `file_list(dir?)` → JSON; `file_read(path)` → текст (404 → `isError`);
+  `file_write(path, content, requestId)` → `repo.Save` + `Emit("file")` + `idemPut`; повтор `requestId` → `idempotent replay`.
+- **Stateless** — никаких сессий/`Mcp-Session-Id`; `_meta` в запросе.
+- **Тест:** `test-mcp` (`tests/mcp_uc.py`, 14 PASS, port 8357).
+
 ## 🔐 Безопасность
 
 - `Authorization: Bearer <token>` — **единственный** способ (query `?token=` → 401, SRS API-02).
@@ -122,6 +133,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 - **WebSocket** (`/api/ws`, stdlib, zero deps): UC-WS-1…15 зелёные.
 - **GitHub Repository** (read + write commit) + **DoH** (без VPN) + **кэш tree** (TTL 60s):
   `test-github` (10 PASS), `test-github-write` (9 PASS), `test-github-cache` (9 PASS), `test-github-real` (8 PASS), `test-github-write-real` (3 PASS).
+- **MCP** (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`): `server/discover`, `tools/list`, `tools/call` (`file_list`/`file_read`/`file_write`); 14 PASS.
 - **Реестр инцидентов**: `BUGS.md` (BUG-010…019 + CFG-02).
 
 ## 🧩 Философия
@@ -134,7 +146,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 
 ## 📚 Документация
 
-- `ARCHITECTURE.md` — 5 уровней, package names, build tags, `variant_*.go`, API, `events.go` (Bus/топики/транспорт), `ws.go` (WebSocket), `github.go` (Repository), `dns` (DoH).
+- `ARCHITECTURE.md` — 5 уровней, package names, build tags, `variant_*.go`, API, `events.go` (Bus/топики/транспорт), `ws.go` (WebSocket), `github.go` (Repository), `dns` (DoH), `mcp.go` (MCP).
 - `docs/IPC-v1.md` — контракт Go ↔ Java (safblob).
 - `BUGS.md` — реестр (BUG-010…019 + CFG-02).
 - `STEPS.md`, `RESURRECT.md` — в `~/deepsick`.
