@@ -269,3 +269,27 @@ Android указывает метод в публичном API с уровня 
 См. CFG-02.
 
 **Статус:** фикс (v0.1.8), PENDING-DEVICE (DEX + API 26/34/36).
+
+---
+
+## BUG-020: Refresh() deadlock — дубль treeMu.Lock
+
+**Симптом (потенциальный):** вызов `Refresh()` зависает навсегда (горутина
+блокируется на втором `r.treeMu.Lock()` без `Unlock`).
+
+**Причина:** `github.go` `Refresh()` — два патча наложились: первый добавил
+`treeMu.Lock/Unlock` + `r.mu.Lock`, второй вставил ещё один `treeMu.Lock`
+внутри `r.mu.Lock()` (без `Unlock`). Go-компилятор deadlock не ловит,
+`go vet` тоже (не проверяет lock-order).
+
+**Тест (в репо, RED):** `github_test.go` `TestRefreshNoDeadlock` (горутина +
+`time.After(2s)` → `t.Fatal`) + `TestRefreshClearsCache` (`treeCache`/`treeExp`
+обнуляются). На старом коде — таймаут 2s → FAIL.
+
+**Фикс:** `Refresh()` переписать целиком (`#30`): один `treeMu.Lock/Unlock`
+(без дубля), `r.mu.Lock` → `last = time.Now()` → `Unlock`.
+
+**Коммит:** `979d14e` (fix: Refresh deadlock + TestRefreshNoDeadlock).
+`make tests` — 19/19 целей зелёные (rc=0).
+
+**Статус:** фикс (v0.1.9), GREEN (github_test.go TestRefreshNoDeadlock).
