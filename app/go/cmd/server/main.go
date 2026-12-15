@@ -46,8 +46,6 @@ func setupMux(repo repository.Repository, root string, token string) *http.Serve
 			t := r.Header.Get("Authorization")
 			if strings.HasPrefix(t, "Bearer ") {
 				t = strings.TrimPrefix(t, "Bearer ")
-			} else {
-				t = r.URL.Query().Get("token")
 			}
 			if t != token {
 				http.Error(w, "Unauthorized", http.StatusUnauthorized)

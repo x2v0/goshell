@@ -32,7 +32,7 @@ def check(name, url, method="GET", headers=None, data=None, expected=200):
 print(f"=== Testing REST API on {BASE} ===")
 check("401 Unauthorized", f"{BASE}/api/options", expected=401)
 check("200 OK (Bearer)", f"{BASE}/api/options", headers={"Authorization": f"Bearer {TOKEN}"})
-check("200 OK (Query)", f"{BASE}/api/options?token={TOKEN}")
+check("401 Query rejected (API-02)", f"{BASE}/api/options?token={TOKEN}", expected=401)
 body = check("200 OK (files)", f"{BASE}/api/files", headers={"Authorization": f"Bearer {TOKEN}"})
 if not body.strip().startswith("["):
     print(f"FAIL: unexpected /api/files body: {body}")

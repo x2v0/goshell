@@ -237,12 +237,13 @@ SRS API-02 требует только `Authorization` header, query credentials
 **Причина:** `main.go` `auth`:
 `t = r.URL.Query().Get("token")` — fallback на query.
 
-**Тест:** нужен (PENDING-TEST): запрос только с `?token=` → 401.
-См. API-02, API-04 (секрет не в URL).
+**Тест (в репо, RED):** `tests/test_api.py` `401 Query rejected (API-02)`
++ `api_test.go` `TestAuthQueryRejected` — на `a8eeaab` `?token=` → 200 (FAIL).
+GREEN: `?token=` → 401.
 
-**Фикс:** убрать query-fallback; только `Authorization: Bearer`. См. API-02, API-04.
+**Фикс:** `main.go` `auth`: убран `else { t = r.URL.Query().Get("token") }` — только `Authorization: Bearer`. См. API-02, API-04.
 
-**Статус:** открыт (PENDING-TEST, code-derived).
+**Статус:** фикс (v0.1.8), GREEN (test_api.py + api_test.go).
 
 ## CFG-02: process.pid() — API 37.2+ при minApi 26
 

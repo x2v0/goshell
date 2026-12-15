@@ -67,11 +67,11 @@ func TestAuthBearer(t *testing.T) {
 	}
 }
 
-func TestAuthQuery(t *testing.T) {
+func TestAuthQueryRejected(t *testing.T) {
 	srv := newTestServer(t)
 	code, _ := doReq(t, "GET", srv.URL+"/api/options?token="+testToken, nil, "")
-	if code != 200 {
-		t.Fatalf("expected 200, got %d", code)
+	if code != 401 {
+		t.Fatalf("expected 401 (API-02: query credentials disallowed), got %d", code)
 	}
 }
 

@@ -132,8 +132,7 @@ test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
 
 test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (RO: POST -> 405)
 	@echo "=== Testing goRO ==="
-	@pkill -9 -f server 2>/dev/null || true
-	@pkill -9 -f server_ro 2>/dev/null || true
+	@pkill -9 -f '^build/server_ro ' 2>/dev/null || true
 	@sleep 0.3
 	@$(BUILD_DIR)/server_ro -port 8334 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
@@ -143,9 +142,8 @@ test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (RO: POST -> 405)
 
 test-goRW: $(BUILD_DIR)/server_rw  ## Test goRW (RW: POST -> 200, mock SAF)
 	@echo "=== Testing goRW (with Mock SAF) ==="
-	@pkill -9 -f server 2>/dev/null || true
-	@pkill -9 -f server_rw 2>/dev/null || true
-	@pkill -9 -f mock_saf 2>/dev/null || true
+	@pkill -9 -f '^build/server_rw ' 2>/dev/null || true
+	@pkill -9 -f '^build/mock_saf ' 2>/dev/null || true
 	@sleep 0.3
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
@@ -159,8 +157,7 @@ test-goRW: $(BUILD_DIR)/server_rw  ## Test goRW (RW: POST -> 200, mock SAF)
 
 test-webRO: $(BUILD_DIR)/server_web_ro  ## Test webRO (web UI + RO: POST -> 405)
 	@echo "=== Testing webRO ==="
-	@pkill -9 -f server 2>/dev/null || true
-	@pkill -9 -f server_web_ro 2>/dev/null || true
+	@pkill -9 -f '^build/server_web_ro ' 2>/dev/null || true
 	@sleep 0.3
 	@$(BUILD_DIR)/server_web_ro -port 8336 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
@@ -170,9 +167,8 @@ test-webRO: $(BUILD_DIR)/server_web_ro  ## Test webRO (web UI + RO: POST -> 405)
 
 test-webRW: $(BUILD_DIR)/server_web_rw  ## Test webRW (web UI + RW: POST -> 200)
 	@echo "=== Testing webRW (with Mock SAF) ==="
-	@pkill -9 -f server 2>/dev/null || true
-	@pkill -9 -f server_web_rw 2>/dev/null || true
-	@pkill -9 -f mock_saf 2>/dev/null || true
+	@pkill -9 -f '^build/server_web_rw ' 2>/dev/null || true
+	@pkill -9 -f '^build/mock_saf ' 2>/dev/null || true
 	@sleep 0.3
 	@cd tests/mock_saf && go build -o ../../$(BUILD_DIR)/mock_saf main.go
 	@$(BUILD_DIR)/mock_saf > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/mock_saf.pid
@@ -194,7 +190,7 @@ test-token:  ## BUG-015: пустой token -> отказ старта (SRS API-
 	@python3 tests/token_required.py
 
 test-contract: $(BUILD_DIR)/server_ro  ## API contract (BUG-016: 405/404/options)
-	@pkill -9 -f server_ro 2>/dev/null || true
+	@pkill -9 -f '^build/server_ro ' 2>/dev/null || true
 	@sleep 0.3
 	@$(BUILD_DIR)/server_ro -port 8338 -token secret123 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
