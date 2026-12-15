@@ -103,15 +103,15 @@
 
 `POST /mcp` — JSON-RPC 2.0; auth как REST (`Authorization: Bearer`); `GET /mcp` → 405; без Bearer → 401.
 - **`server/discover`** — `protocolVersion` (`2026-07-28`), `serverInfo` (`goshell`, version), `capabilities.tools`.
-- **`tools/list`** — `file_list`, `file_read`, `file_write` (JSON Schema аргументов).
-- **`tools/call`** — обёртки над `repo`:
-  - `file_list(dir?)` → `repo.List` → JSON-массив;
-  - `file_read(path)` → `repo.Get` → текст (404 → `isError`, `not found`);
-  - `file_write(path, content, requestId)` → `repo.Save` + `bus.Emit("file")` + `idemPut`;
-    повтор `requestId` → `ok (idempotent replay)`; ошибка → `isError` + `idemPut` (status).
+- **`tools/list`** — 13 инструментов (если `ghRepos > 0`): 3 `file_*` + 10 `gh_*`.
+- **`file_*`** — обёртки над `repo` (`file_list`, `file_read`, `file_write`; `idemLog`, `Emit("file")`).
+- **`gh_*`** — обёртки над `github.Repo` (несколько репо: `-gh owner/repo1,owner/repo2`, `repo?` — 1 default, >1 required):
+  `gh_list`, `gh_read`, `gh_write` (requestId? — idempotent);
+  `gh_issue_list`, `gh_issue_create`, `gh_pr_list`, `gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw`.
+- **GitHub API (`pkg/repository/github/api.go`)** — `ListIssues`, `CreateIssue`, `ListPRs`, `CreatePR`, `SearchCode`, `GraphQL`, `Raw`
+  (через `do`/`doBody`: DoH, `GITHUB_TOKEN`, `User-Agent`, timeout, кэш tree).
 - **Stateless** — без сессий/`Mcp-Session-Id`; `_meta` в запросе (protocolVersion, clientCapabilities).
-- **`_meta`/заголовки** — `MCP-Protocol-Version` (читается), `Mcp-Method`/`Mcp-Name` — опционально (в планах).
-- **Тест:** `test-mcp` (`tests/mcp_uc.py`, 14 PASS, port 8357).
+- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS, port 8357), `test-mcp-github` (`mcp_github`, 27 PASS, port 8358/8359).
 
 ## 🧩 Plugin-идеология (deepsick)
 
@@ -124,7 +124,7 @@
 | `webview-dbg` | DOM, JS, Playwright | **рядом** |
 | `dsh-deepseek` | WebView к DeepSeek | **рядом** |
 
-**Контракт:** `docs/IPC-v1.md` (Go ↔ Java), REST API (Go ↔ клиенты), MCP (`/mcp` — JSON-RPC 2.0, stateless `2026-07-28`).
+**Контракт:** `docs/IPC-v1.md` (Go ↔ Java), REST API (Go ↔ клиенты), MCP (`/mcp` — JSON-RPC 2.0, stateless `2026-07-28`, 13 tools).
 
 **YAML:** только `wta-*.yaml` (описание APK). **Не** вводим `plugins/*.yaml` — это дублирует.
 
