@@ -3,30 +3,40 @@
 **Универсальный Android-бэкенд на Go.** Собирается в 5 разных APK из одного кода.
 
 ## 🚀 Сборка
-```bash
-make clean && make all
-```
+
+    make release   # clean + 5 APK + verify + inspect
+    make all       # 5 APK (base, goRO, goRW, webRO, webRW)
 
 ## 🧪 Тесты
-```bash
-make tests
-```
+
+    make tests     # Go 4 варианта + HTTP RO/RW/web + IPC v1 + token + contract
+
+Состав: `test-unit` (go test ×4), `test-goRO`/`test-goRW`/`test-webRO`/`test-webRW`,
+`test-ipc` (`probe_java` + `bridge_api`), `test-token` (`token_required`),
+`test-contract` (`api_contract`).
 
 ## 🔐 Безопасность
-Все запросы требуют токен, генерируемый при первом запуске.
 
-## 📊 Статус (v0.1.5)
+- `Authorization: Bearer <token>` — **единственный** способ (query `?token=` → 401, SRS API-02).
+- Пустой `-token ""` → отказ старта (`log.Fatal`, SRS API-03).
+- `/api/files`: `GET` (список), `POST` (сохранить); прочие методы → 405 + `Allow`.
+- Неизвестные `/api/*` → 404 (SRS DAT-06).
+- `/api/options`: `mode`, `variant`, `version`, `root` (alias, не абсолютный путь).
+
+## 📊 Статус (v0.1.8)
 
 - **5 APK**: `base`, `goRO`, `goRW`, `webRO`, `webRW` (разные package names — ставятся одновременно).
-- **RO-семантика (BUG-007)**: `goRO`/`webRO` отдают `405` на `POST /api/files` (`readOnlyRepo`, `ErrReadOnly`). `goRW`/`webRW` пишут (`200`).
-- **Тесты**: `make tests` — RO (`405`) + RW (`200`) + webRO/webRW; критерий Хиппа (RED→GREEN).
+- **IPC v1** (`docs/IPC-v1.md`): длина-префикс + UTF-8 поле; `LIST 0` = корень; `ERR <code> <msg>`.
+- **RO-семантика**: `goRO`/`webRO` → `405` на `POST /api/files` (`readOnlyRepo`, `ErrReadOnly`).
+- **Тесты**: `make tests` — всё зелёное. Критерий Хиппа (RED→GREEN) — `tests/*.py` + `BUGS.md`.
 - **Web demos**: `make demo-webRO` / `demo-webRW` — WebView + `/ui/*` (embed) + токен из `/`.
-- **`-root` fix**: RO-варианты читают `getExternalFilesDir()/content` (совпадает с Java-локальным fallback).
+- **`-root` fix**: RO-варианты читают `getExternalFilesDir()/content`.
 - **`make help`** — список целей.
-- **Реестр инцидентов**: `BUGS.md`.
+- **Реестр инцидентов**: `BUGS.md` (BUG-010…019 + CFG-02).
 
 ## 📚 Документация
 
-- `ARCHITECTURE.md` — 5 уровней, package names, build tags.
-- `BUGS.md` — реестр (BUG-007).
-- `STEPS.md`, `RESURRECT.md` — в `~/deepsick` (там же Phase 4/5).
+- `ARCHITECTURE.md` — 5 уровней, package names, build tags, `variant_*.go`, API.
+- `docs/IPC-v1.md` — контракт Go ↔ Java (safblob).
+- `BUGS.md` — реестр (BUG-010…019 + CFG-02).
+- `STEPS.md`, `RESURRECT.md` — в `~/deepsick`.

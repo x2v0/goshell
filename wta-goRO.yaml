@@ -1,8 +1,8 @@
 app:
   name: "goRO"
   package: "com.x2v0.goshell.ro"
-  versionCode: 2
-  versionName: "0.1.5"
+  versionCode: 3
+  versionName: "0.1.8"
 template:
   apk: "build/base.apk"
 type: custom

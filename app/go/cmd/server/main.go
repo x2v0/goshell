@@ -20,7 +20,7 @@ var logMu sync.Mutex
 var logBuf []string
 var logMax = 500
 
-const version = "0.1.6"
+const version = "0.1.8"
 
 type ringWriter struct{}
 

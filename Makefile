@@ -1,4 +1,4 @@
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release
 
 BUILD_DIR := build
 
@@ -12,7 +12,7 @@ help:  ## Show this help
 	@echo ""
 	@echo "Build dir: $(BUILD_DIR)"
 
-all: $(BUILD_DIR)/webRW.apk $(BUILD_DIR)/goRW.apk  ## Build webRW + goRW (default)
+all: $(BUILD_DIR)/base.apk $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/goRW.apk $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/webRW.apk  ## Build all 5 APKs
 
 # ---- Source lists (for change detection) ----
 GO_SRCS := $(shell find app/go -name '*.go' 2>/dev/null)
@@ -92,8 +92,11 @@ inspect:  ## Inspect all 5 APKs via wta inspect --json (rule #22)
 		wta inspect "$$f" --json || exit 1; \
 	done
 
-verify:  ## Verify 5 APKs: versionCode=2, versionName=0.1.5, 4 unique jniLibs sha256
+verify:  ## Verify 5 APKs: versionCode=3, versionName=0.1.8, 4 unique jniLibs sha256
 	@python3 tests/verify_apks.py
+
+release: clean all verify inspect  ## Clean, build 5 APK, verify, inspect
+	@echo "✅ release: 5 APK built + verified + inspected"
 
 demo-goRO: $(BUILD_DIR)/goRO.apk  ## Install goRO.apk (headless RO)
 	@echo "=== Installing goRO ==="
@@ -119,7 +122,8 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests only
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract  ## Run all (Go unit + Python integration)
+tests-web: test-webRO test-webRW  ## Run web tests only
 test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
 	@echo "=== go test (headless RO) ==="
 	@cd app/go && go test -count=1 ./cmd/server/

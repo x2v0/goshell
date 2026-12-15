@@ -1,8 +1,8 @@
 app:
   name: "goRW"
   package: "com.x2v0.goshell.rw"
-  versionCode: 2
-  versionName: "0.1.5"
+  versionCode: 3
+  versionName: "0.1.8"
 template:
   apk: "build/goRO.apk"
 type: custom
