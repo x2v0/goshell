@@ -28,7 +28,10 @@ type Repo struct {
 	base   string
 	client *http.Client
 	mu     sync.RWMutex
-	last   time.Time
+	last      time.Time
+	treeMu    sync.Mutex
+	treeCache *treeResp
+	treeExp   time.Time
 }
 
 // ParseURL разбирает github://owner/repo?branch=main.
@@ -127,7 +130,16 @@ type treeResp struct {
 	Message string `json:"message"`
 }
 
+const ttlTree = 60 * time.Second
+
 func (r *Repo) tree(ctx context.Context) (*treeResp, error) {
+	r.treeMu.Lock()
+	if r.treeCache != nil && time.Now().Before(r.treeExp) {
+		tr := r.treeCache
+		r.treeMu.Unlock()
+		return tr, nil
+	}
+	r.treeMu.Unlock()
 	body, code, err := r.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/git/trees/%s?recursive=1", r.owner, r.repo, r.branch))
 	if err != nil {
 		return nil, err
@@ -145,6 +157,10 @@ func (r *Repo) tree(ctx context.Context) (*treeResp, error) {
 	if tr.Message != "" {
 		return nil, fmt.Errorf("github: %s", tr.Message)
 	}
+	r.treeMu.Lock()
+	r.treeCache = &tr
+	r.treeExp = time.Now().Add(ttlTree)
+	r.treeMu.Unlock()
 	return &tr, nil
 }
 
@@ -257,6 +273,10 @@ func (r *Repo) Save(ctx context.Context, path string, data []byte) error {
 	if code != 200 && code != 201 {
 		return fmt.Errorf("github: put %s: %d %s", p, code, strings.TrimSpace(string(body)))
 	}
+	r.treeMu.Lock()
+	r.treeCache = nil
+	r.treeExp = time.Time{}
+	r.treeMu.Unlock()
 	r.mu.Lock()
 	r.last = time.Now()
 	r.mu.Unlock()
@@ -264,6 +284,17 @@ func (r *Repo) Save(ctx context.Context, path string, data []byte) error {
 }
 
 func (r *Repo) Refresh() repository.RefreshResult {
+	r.treeMu.Lock()
+	r.treeCache = nil
+	r.treeExp = time.Time{}
+	r.treeMu.Unlock()
+	r.mu.Lock()
+	r.treeMu.Lock()
+	r.treeCache = nil
+	r.treeExp = time.Time{}
+	r.treeMu.Unlock()
+	r.last = time.Now()
+	r.mu.Unlock()
 	return repository.RefreshResult{Success: true}
 }
 
