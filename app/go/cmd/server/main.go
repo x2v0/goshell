@@ -127,7 +127,7 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus) *
 			"mode":      mode,
 			"variant":   variant,
 			"version":   version,
-			"endpoints": []string{"/api/logs", "/api/files", "/api/options", "/api/events"},
+			"endpoints": []string{"/api/logs", "/api/files", "/api/options", "/api/events", "/api/ws"},
 		})
 	}))
 	mux.HandleFunc("/api/events", auth(func(w http.ResponseWriter, r *http.Request) {
@@ -207,6 +207,8 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus) *
 			}
 		}
 	}))
+
+	mux.HandleFunc("/api/ws", auth(wsHandler(bus)))
 
 	mux.HandleFunc("/api/", auth(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
