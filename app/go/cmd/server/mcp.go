@@ -101,7 +101,7 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 		}
 		tools = append(tools,
 			toolSpec{
-				Name:        "github_list",
+				Name:        "gh_list",
 				Description: "List files in a GitHub repo (dir?, repo?).",
 				InputSchema: map[string]any{
 					"type": "object",
@@ -112,7 +112,7 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 				},
 			},
 			toolSpec{
-				Name:        "github_read",
+				Name:        "gh_read",
 				Description: "Read a file from GitHub (path, repo?).",
 				InputSchema: map[string]any{
 					"type":     "object",
@@ -124,7 +124,7 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 				},
 			},
 			toolSpec{
-				Name:        "github_write",
+				Name:        "gh_write",
 				Description: "Commit a file to GitHub (path, content, requestId?, repo?).",
 				InputSchema: map[string]any{
 					"type":     "object",
@@ -351,7 +351,7 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		bus.Emit("file", map[string]any{"path": a.Path})
 		idemPut(a.RequestID, idemResult{http.StatusOK, ""})
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok"}}})
-	case "github_list":
+	case "gh_list":
 		var a struct {
 			Dir  string `json:"dir"`
 			Repo string `json:"repo"`
@@ -371,7 +371,7 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		}
 		b, _ := json.Marshal(entries)
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
-	case "github_read":
+	case "gh_read":
 		var a struct {
 			Path string `json:"path"`
 			Repo string `json:"repo"`
@@ -391,7 +391,7 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 			return
 		}
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(data)}}})
-	case "github_write":
+	case "gh_write":
 		var a struct {
 			Path      string `json:"path"`
 			Content   string `json:"content"`

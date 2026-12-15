@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""MCP GitHub: ghRepos (2 repo) + github_* (list/read/write).
+"""MCP GitHub: ghRepos (2 repo) + gh_* (list/read/write).
 
 1. Mock GitHub API на 8358 (tree, contents, PUT) — считает запросы.
 2. server_rw -port 8359 -gh owner/repo1,owner/repo2 (GITHUB_API_BASE).
-3. tools/list -> 6 инструментов (file_* + github_*).
-4. github_list без repo -> isError «repo required» (2 repo).
-5. github_list repo=owner/repo1 -> tree.
-6. github_read repo=owner/repo2 path=README.md -> content.
-7. github_write repo=owner/repo1 (без requestId) -> PUT.
-8. github_write repo=owner/repo1 (с requestId) -> idempotent replay.
+3. tools/list -> 13 инструментов (file_* + gh_*).
+4. gh_list без repo -> isError «repo required» (2 repo).
+5. gh_list repo=owner/repo1 -> tree.
+6. gh_read repo=owner/repo2 path=README.md -> content.
+7. gh_write repo=owner/repo1 (без requestId) -> PUT.
+8. gh_write repo=owner/repo1 (с requestId) -> idempotent replay.
 """
 import sys, json, base64, threading, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -110,35 +110,35 @@ start_mock()
 code, resp = rpc("tools/list", req_id=1)
 names = [t["name"] for t in resp["result"]["tools"]]
 expect(len(names) == 13, "tools/list: 13 инструментов (%r)" % (names,))
-expect("github_list" in names and "github_read" in names and "github_write" in names,
-       "tools/list: github_* есть")
+expect("gh_list" in names and "gh_read" in names and "gh_write" in names,
+       "tools/list: gh_* (list/read/write) есть")
 
-# 2. github_list без repo -> isError (2 repo)
-r = tool("github_list", {}, 2)
-expect(r.get("isError") is True, "github_list без repo -> isError")
+# 2. gh_list без repo -> isError (2 repo)
+r = tool("gh_list", {}, 2)
+expect(r.get("isError") is True, "gh_list без repo -> isError")
 expect("repo required" in r["content"][0]["text"], "repo required: %r" % (r["content"][0]["text"],))
 
-# 3. github_list repo=owner/repo1
-r = tool("github_list", {"repo": "owner/repo1"}, 3)
-expect(not r.get("isError"), "github_list repo=owner/repo1 -> ok")
+# 3. gh_list repo=owner/repo1
+r = tool("gh_list", {"repo": "owner/repo1"}, 3)
+expect(not r.get("isError"), "gh_list repo=owner/repo1 -> ok")
 entries = json.loads(r["content"][0]["text"])
 paths = sorted(e["Path"] for e in entries)
 expect(paths == ["README.md", "docs"], "repo1 entries: %r" % (paths,))
 
-# 4. github_read repo=owner/repo2 path=README.md
-r = tool("github_read", {"repo": "owner/repo2", "path": "README.md"}, 4)
-expect(r["content"][0]["text"] == "hello", "github_read repo2 README.md = hello")
+# 4. gh_read repo=owner/repo2 path=README.md
+r = tool("gh_read", {"repo": "owner/repo2", "path": "README.md"}, 4)
+expect(r["content"][0]["text"] == "hello", "gh_read repo2 README.md = hello")
 
-# 5. github_write repo=owner/repo1 (без requestId)
-r = tool("github_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi"}, 5)
-expect(r["content"][0]["text"] == "ok", "github_write ok")
+# 5. gh_write repo=owner/repo1 (без requestId)
+r = tool("gh_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi"}, 5)
+expect(r["content"][0]["text"] == "ok", "gh_write ok")
 expect(len(PUTS) == 1, "PUT вызван 1 раз")
 
-# 6. github_write с requestId -> idempotent replay
-r = tool("github_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi", "requestId": "ghm-1"}, 6)
-expect(r["content"][0]["text"] == "ok", "github_write requestId ok")
-r = tool("github_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi", "requestId": "ghm-1"}, 7)
-expect("idempotent replay" in r["content"][0]["text"], "github_write replay -> idempotent")
+# 6. gh_write с requestId -> idempotent replay
+r = tool("gh_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi", "requestId": "ghm-1"}, 6)
+expect(r["content"][0]["text"] == "ok", "gh_write requestId ok")
+r = tool("gh_write", {"repo": "owner/repo1", "path": "new.md", "content": "hi", "requestId": "ghm-1"}, 7)
+expect("idempotent replay" in r["content"][0]["text"], "gh_write replay -> idempotent")
 expect(len(PUTS) == 2, "PUT вызван 2 раза (replay не PUT)")
 
 # --- gh_* (issue/pr/search/graphql/raw) ---
