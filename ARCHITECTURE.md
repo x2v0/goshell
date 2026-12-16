@@ -142,14 +142,14 @@
 `POST /mcp` — JSON-RPC 2.0; auth как REST; `GET /mcp` → 405; без Bearer → 401.
 - **`server/discover`** — `protocolVersion` (`2026-07-28`), `serverInfo` (`goshell`, version), `capabilities.tools`.
   `capabilities.experimental.goshell` = `Options` — единый источник с `/api/options`.
-- **`tools/list`** — 14 инструментов (если `ghRepos > 0`): 3 `file_*` + 11 `gh_*` (+ `shell_exec` через hook, `rw` only).
+- **`tools/list`** — 22 инструмента (если `ghRepos > 0`): 3 `file_*` + 19 `gh_*` (+ `shell_exec` через hook, `rw` only).
 - **`file_*`** — обёртки над `repo` (`file_list`, `file_read`, `file_write`; `idemLog`, `Emit("file")`).
 - **`gh_*`** — обёртки над `github.Repo` (несколько репо: `-gh owner/repo1,owner/repo2`, `repo?` — 1 default, >1 required):
-  `gh_list`, `gh_read`, `gh_write`; `gh_issue_list`, `gh_issue_create`, `gh_pr_list`, `gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw`, `gh_rate`.
+  `gh_list`, `gh_read`, `gh_write`; `gh_issue_list`, `gh_issue_create`, `gh_pr_list`, `gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw`, `gh_rate`; `gh_release_list`, `gh_release_get`, `gh_release_create`, `gh_commit_list`, `gh_commit_get`, `gh_branch_list`, `gh_branch_create`, `gh_file_delete` (`destructiveHint`).
 - **`shell_exec`** — через hook (`mcpShellToolsFn`/`mcpShellCallFn`, `nil` в `ro`); при `-allow-shell` + `rw` (`annotations.destructiveHint: true`):
   `{cmd, args?, cwd?, timeout?}` → `{stdout, stderr, exit_code, truncated?, timed_out?}`.
 - **Stateless** — без сессий/`Mcp-Session-Id`; `_meta` в запросе.
-- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS, 8357), `test-mcp-github` (`mcp_github`, 30 PASS, 8358/8359), `test-mcp-shell` (`mcp_shell`, 15 PASS, 8361/8362), `test-options` (`options_uc`, 15 tools, 8363/8364), `test-shell-ro` (`shell_ro_denied`, BUG-021, 8365).
+- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS, 8357), `test-mcp-github` (`mcp_github`, 47 PASS, 22 tools, 8358/8359), `test-mcp-shell` (`mcp_shell`, 15 PASS, 8361/8362), `test-options` (`options_uc`, 23 tools, 8363/8364), `test-shell-ro` (`shell_ro_denied`, BUG-021, 8365).
 
 ## 🐚 Shell (`shell.go`, `shellcfg.go`, `mcp_shell.go`)
 
@@ -174,7 +174,7 @@
 | `webview-dbg` | DOM, JS, Playwright | **рядом** |
 | `dsh-deepseek` | WebView к DeepSeek | **рядом** |
 
-**Контракт:** `docs/IPC-v1.md`, REST API, MCP (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`, 14 tools + `shell_exec` при `rw` + `-allow-shell`).
+**Контракт:** `docs/IPC-v1.md`, REST API, MCP (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`, 22 tools + `shell_exec` при `rw` + `-allow-shell`).
 
 **YAML:** только `wta-*.yaml`. **Не** вводим `plugins/*.yaml`.
 

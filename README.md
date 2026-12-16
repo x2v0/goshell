@@ -94,17 +94,17 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 
 - **POST /mcp** — JSON-RPC 2.0; auth как REST (Bearer); `GET /mcp` → 405; без Bearer → 401.
 - **`server/discover`** — `protocolVersion` (`2026-07-28`), `serverInfo` (`goshell`, `0.1.8`), `capabilities.tools`.
-- **`tools/list`** — 13 инструментов (если `-gh` задан): 3 `file_*` + 10 `gh_*`.
+- **`tools/list`** — 22 инструмента (если `-gh` задан): 3 `file_*` + 19 `gh_*` (+ `shell_exec`).
 - **`file_*`** — обёртки над `repo`: `file_list(dir?)`, `file_read(path)`, `file_write(path, content, requestId)`.
 - **`gh_*`** — обёртки над `github.Repo` (несколько репо через `-gh owner/repo1,owner/repo2`):
   `gh_list`, `gh_read`, `gh_write` (repo? — 1 по умолчанию, >1 обязателен; requestId? — idempotent);
-  `gh_issue_list`/`gh_issue_create`, `gh_pr_list`/`gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw` (method, path, body?).
+  `gh_issue_list`/`gh_issue_create`, `gh_pr_list`/`gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw` (method, path, body?); `gh_release_list`/`gh_release_get`/`gh_release_create`, `gh_commit_list`/`gh_commit_get`, `gh_branch_list`/`gh_branch_create`, `gh_file_delete`.
 - **GitHub API (`pkg/repository/github/api.go`)** — `ListIssues`, `CreateIssue`, `ListPRs`, `CreatePR`, `SearchCode`, `GraphQL`, `Raw`.
 - **`shell_exec`** — если `-allow-shell`: `{cmd, args?, cwd?, timeout?}` → `{stdout, stderr, exit_code, truncated?, timed_out?}`.
   Whitelist (`go,git,make,ls,cat,pwd,echo,python3,wta`), deny (`rm`/`rmdir`/`kill`/`dd`/`mkfs`/`chmod`/`chown`/`mount`, `git --force`/`--mirror`/`push --delete`),
   без `sh -c` (`exec.CommandContext`), `cwd` внутри root, timeout 30s (max 120s), max-output 256KB, `annotations.destructiveHint: true`.
 - **Stateless** — никаких сессий/`Mcp-Session-Id`; `_meta` в запросе.
-- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS), `test-mcp-github` (`mcp_github`, 27 PASS, 13 tools), `test-mcp-shell` (`mcp_shell`, 15 PASS).
+- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS), `test-mcp-github` (`mcp_github`, 47 PASS, 22 tools), `test-mcp-shell` (`mcp_shell`, 15 PASS), `test-options` (`options_uc`, 23 tools), `test-shell-ro` (`shell_ro_denied`, BUG-021).
 
 
 ## 🐚 Shell (`shell.go`, MCP `shell_exec`)
@@ -152,7 +152,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 - **WebSocket** (`/api/ws`, stdlib, zero deps): UC-WS-1…15 зелёные.
 - **GitHub Repository** (read + write commit) + **DoH** (без VPN) + **кэш tree** (TTL 60s):
   `test-github` (10 PASS), `test-github-write` (9 PASS), `test-github-cache` (9 PASS), `test-github-real` (8 PASS), `test-github-write-real` (3 PASS).
-- **MCP** (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`): `server/discover`, `tools/list`, `tools/call` — 13 tools (`file_*` + `gh_*`, `-gh` репозитории) + `shell_exec` (`-allow-shell`); `test-mcp` (14 PASS), `test-mcp-github` (27 PASS), `test-mcp-shell` (15 PASS).
+- **MCP** (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`): `server/discover`, `tools/list`, `tools/call` — 22 tools (`file_*` + `gh_*`, `-gh` репозитории) + `shell_exec` (`-allow-shell`); `test-mcp` (14 PASS), `test-mcp-github` (47 PASS, 22 tools), `test-mcp-shell` (15 PASS), `test-options` (23 tools).
 - **Реестр инцидентов**: `BUGS.md` (BUG-010…019 + CFG-02).
 
 ## 🧩 Философия
