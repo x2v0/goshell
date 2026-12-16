@@ -64,9 +64,9 @@
 | D1 | Java: `AndroidAPI`/`AndroidApiImpl`/`JavaBridge`/`MainActivity` (`dev.mtapi`, из `mtapi`) → `goshell/android/` | ⏳ | `javac`/`d8` | C7 |
 | D2 | Go: `app/go/pkg/android-api/` — `//go:build android` (JSON-RPC через `Process` + `JavaBridge`) + `android_mock.go` (`!android`) | ⏳ | `go build` (4 тега + `android`) | D1 |
 | D3 | `goshell`: `ServerService.java` — `ProcessBuilder` (как сейчас) + `JavaBridge` (`readerLoop`, JSON-RPC через stdio) | ⏳ | 5 APK | D2 |
-| D4 | MCP: `android` (1 tool + `method`) + `android_methods` (список 60+) — 60+ методов (`AndroidAPI`) | ⏳ | `tools/list` | D2 |
-| D5 | REST: `/api/andr/<method>` (60+ endpoints: `battery`, `wifi`, `sms_list`, ...) | ⏳ | `httptest` | D2 |
-| D6 | Тесты: mock (хост) + device (Android) | ⏳ | PASS | D4 |
+| D4 | MCP: `android` (1 tool + `method`) + `android_methods` (список 60+) — 60+ методов (`AndroidAPI`) | ✅ | `tools/list` | D2 |
+| D5 | REST: `/api/andr/<method>` (60+ endpoints: `battery`, `wifi`, `sms_list`, ...) | ✅ | `httptest` | D2 |
+| D6 | Тесты: mock (хост) + device (Android) | ✅ (mock) | PASS | D4 |
 | D7 | `ARCHITECTURE.md` — секция `android-api` (кубик, `Process`+JSON-RPC, MCP `android`, REST `/api/andr/`) | ⏳ | доки | D6 |
 ### P2 — E. `mtapi` на основе `goshell`
 
