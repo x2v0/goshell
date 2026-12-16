@@ -37,6 +37,7 @@
 | **UI** | `web` | — | `embed` (HTML/CSS/JS) | `webRO`/`webRW` |
 | **shell** | **`rw`** (не отдельный тег) | `rw` | `shell.go`, `mcp_shell.go` | `goRW`/`webRW` + `-allow-shell` |
 | **webview-dbg** | **отдельный модуль** (`x2v0/webview-dbg`) | — | `Pages` (abstract socket), `Handler`, `JS` (`__WEBVIEW_DBG__`) | `/api/devtools/json` (в `goshell`) |
+| **android-api** | **отдельный модуль** (`pkg/android-api/`, `gomobile`) | — | `AndroidAPI` (60+), `AndroidApiImpl`, `JavaBridge` (`dev.mtapi`), `mobile.Start` | MCP `android`+`android_methods`, REST `/api/andr/` |
 
 **`shell` = `rw` + `-allow-shell` (runtime).** Отдельного тега `shell` нет: `shell.go` и `mcp_shell.go` — под `//go:build rw`. `ro + -allow-shell` → `log.Fatal("shell requires rw build")` (SRS SHELL-01). Так compile-time гарантирует: **на `ro` shell-кода нет**.
 
@@ -91,6 +92,7 @@
 - `GET /api/events` — **SSE**: `?topic=a,b` (пусто = `*`), `?lastId=N` (replay из ring), `?wait=25s` — **long-polling** (200 JSON / 204). `POST` → 405.
 - `GET /api/ws` — **WebSocket** (RFC 6455, stdlib, zero deps): `?topic=&lastId=&read=0`; `GET` только (405); auth как REST.
 - `GET /api/devtools/json` — **webview-dbg**: `Pages(ctx, os.Getpid())` → JSON-список WebView-страниц (abstract socket `@webview_devtools_remote_<pid>`); auth как REST.
+- `GET /api/andr/<method>` — **android-api**: 60+ endpoints (`battery`, `wifi`, `sms_list`, `camera_photo`, ...); auth как REST.
 - `GET /api/saf` — planned (404).
 - Неизвестные `/api/*` → **404**.
 
@@ -145,6 +147,7 @@
 - **`server/discover`** — `protocolVersion` (`2026-07-28`), `serverInfo` (`goshell`, version), `capabilities.tools`.
   `capabilities.experimental.goshell` = `Options` — единый источник с `/api/options`.
 - **`tools/list`** — 22 инструмента (если `ghRepos > 0`): 3 `file_*` + 19 `gh_*` (+ `shell_exec` через hook, `rw` only).
+- **`android`** — 1 tool + `method` (60+ методов `AndroidAPI`: `battery`, `wifi`, `sms_list`, ...); **`android_methods`** — список методов по запросу.
 - **`file_*`** — обёртки над `repo` (`file_list`, `file_read`, `file_write`; `idemLog`, `Emit("file")`).
 - **`gh_*`** — обёртки над `github.Repo` (несколько репо: `-gh owner/repo1,owner/repo2`, `repo?` — 1 default, >1 required):
   `gh_list`, `gh_read`, `gh_write`; `gh_issue_list`, `gh_issue_create`, `gh_pr_list`, `gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw`, `gh_rate`; `gh_release_list`, `gh_release_get`, `gh_release_create`, `gh_commit_list`, `gh_commit_get`, `gh_branch_list`, `gh_branch_create`, `gh_file_delete` (`destructiveHint`).
@@ -175,6 +178,16 @@
 - **В `goshell`:** `import webviewdbg "github.com/x2v0/webview-dbg"`; `mux.HandleFunc("/api/devtools/json", auth(webviewdbg.Handler(os.Getpid)))`.
 - **Ограничения:** только Android/Linux (abstract socket); полный Chrome DevTools UI — через `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`; UI (floating DOM tree, debug overlay) — **потом** (`ROADMAP.md` F4).
 - **Тесты:** `debug_test.go` — `TestNormalizeWS`, `TestJS`, `TestPagesMock` (abstract socket + `/json`), `TestPagesNotFound`, `TestHandler`.
+
+## 🤖 android-api (`pkg/android-api/`, `gomobile`, `dev.mtapi`)
+
+**Android API (60+ методов: battery, wifi, sms, camera, sensors, apps, logcat, ...) — из `mtapi` в `goshell`.** Отдельный кубик (LEGO), **`gomobile`** (`wta` + `gomobile` в `Makefile`).
+- **Java** (`goshell/android/`, пакет `dev.mtapi` — из `mtapi`): `AndroidAPI` (интерфейс, 60+ методов), `AndroidApiImpl` (реализация), `JavaBridge` (JNI-мост), `MainActivity` (`requestAllPermissions`, 18+ dangerous).
+- **Go** (`app/go/pkg/android-api/`): `android-api.go` (`//go:build android` — `mobile.Call("batteryStatus")`), `android_mock.go` (`!android` — фейковые данные).
+- **`gomobile`:** `Makefile` (`gomobile bind` → `.so` → `wta build`); `libgoshell-server.so` — `gomobile` (Go server + `android-api` bind, один `.so`); `ServerService.java` — `mobile.Start` (в том же процессе, не `ProcessBuilder`); `safblob` — Unix-сокет остаётся.
+- **MCP:** `android` (1 tool + `method`) + `android_methods` (список 60+ методов).
+- **REST:** `/api/andr/<method>` (короткий префикс `andr`, 60+ endpoints).
+- **Java-пакет `dev.mtapi`** — как есть (из `mtapi`), не переименовываем.
 
 ## 🧩 Plugin-идеология (deepsick)
 
