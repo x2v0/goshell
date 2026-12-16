@@ -36,6 +36,7 @@
 | **RO/RW** | `rw` | — | `safblob`, `shell.go` (`shellExec`), `mcp_shell.go` | `goRW`/`webRW` |
 | **UI** | `web` | — | `embed` (HTML/CSS/JS) | `webRO`/`webRW` |
 | **shell** | **`rw`** (не отдельный тег) | `rw` | `shell.go`, `mcp_shell.go` | `goRW`/`webRW` + `-allow-shell` |
+| **webview-dbg** | **отдельный модуль** (`x2v0/webview-dbg`) | — | `Pages` (abstract socket), `Handler`, `JS` (`__WEBVIEW_DBG__`) | `/api/devtools/json` (в `goshell`) |
 
 **`shell` = `rw` + `-allow-shell` (runtime).** Отдельного тега `shell` нет: `shell.go` и `mcp_shell.go` — под `//go:build rw`. `ro + -allow-shell` → `log.Fatal("shell requires rw build")` (SRS SHELL-01). Так compile-time гарантирует: **на `ro` shell-кода нет**.
 
@@ -89,6 +90,7 @@
 - `POST /api/files` — `requestId` **обязателен** (SRS Write intent, 400); `idemLog` (100), повтор → из журнала; `ErrUnknownResult` → 503.
 - `GET /api/events` — **SSE**: `?topic=a,b` (пусто = `*`), `?lastId=N` (replay из ring), `?wait=25s` — **long-polling** (200 JSON / 204). `POST` → 405.
 - `GET /api/ws` — **WebSocket** (RFC 6455, stdlib, zero deps): `?topic=&lastId=&read=0`; `GET` только (405); auth как REST.
+- `GET /api/devtools/json` — **webview-dbg**: `Pages(ctx, os.Getpid())` → JSON-список WebView-страниц (abstract socket `@webview_devtools_remote_<pid>`); auth как REST.
 - `GET /api/saf` — planned (404).
 - Неизвестные `/api/*` → **404**.
 
@@ -162,6 +164,17 @@
   `git --force`/`-f`/`--mirror`, `git push --delete`/`-d` (deny **до** whitelist).
 - **`shellExec`** — `exec.CommandContext` (без `sh -c`), `cwd` внутри `root`, timeout 30s (max 120s), truncate по `MaxOut`, `exit_code`, `timed_out`.
 - **`-allow-shell` на `ro` → `log.Fatal`** (SRS SHELL-01, **BUG-021**).
+
+## 🌐 webview-dbg (`x2v0/webview-dbg`, отдельный модуль)
+
+**DOM inspector + JS logs для Android WebView — без adb, без ПК.** Отдельный Go-модуль (LEGO-кубик), импортируется в `goshell`/`mtapi`/любое WebView-приложение.
+- **`Pages(ctx, pid)`** — `GET http://127.0.0.1/json` через abstract socket `@webview_devtools_remote_<pid>` → `[]Page` (`id`, `title`, `url`, `webSocketDebuggerUrl`, `type`).
+- **`NormalizeWS(ws)`** — `ws://localhost/...` → `ws://localhost:9222/...` (Chrome DevTools).
+- **`Handler(pidFn)`** — `/devtools/json`.
+- **`JS()`** — встроенный `js/debug.js` (`//go:embed`): `window.__WEBVIEW_DBG__` — `domTree(maxDepth)`, `inspect(selector)`, `logs()`, `clearLogs()`, `onLog(fn)`, `net()`, `clearNet()`, `eval(code)`; `console.log/warn/error/info/debug` → ring (500); `uncaught`/`unhandledrejection` → ring; `fetch()` → net buffer (100).
+- **В `goshell`:** `import webviewdbg "github.com/x2v0/webview-dbg"`; `mux.HandleFunc("/api/devtools/json", auth(webviewdbg.Handler(os.Getpid)))`.
+- **Ограничения:** только Android/Linux (abstract socket); полный Chrome DevTools UI — через `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`; UI (floating DOM tree, debug overlay) — **потом** (`ROADMAP.md` F4).
+- **Тесты:** `debug_test.go` — `TestNormalizeWS`, `TestJS`, `TestPagesMock` (abstract socket + `/json`), `TestPagesNotFound`, `TestHandler`.
 
 ## 🧩 Plugin-идеология (deepsick)
 
