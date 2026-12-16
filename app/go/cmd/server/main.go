@@ -17,6 +17,8 @@ import (
 
 	"github.com/x2v0/goshell/app/go/pkg/repository"
 	"github.com/x2v0/goshell/app/go/pkg/repository/github"
+
+	webviewdbg "github.com/x2v0/webview-dbg"
 )
 
 var logMu sync.Mutex
@@ -218,6 +220,8 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus, g
 	}))
 
 	mux.HandleFunc("/api/ws", auth(wsHandler(bus)))
+
+	mux.HandleFunc("/api/devtools/json", auth(webviewdbg.Handler(os.Getpid)))
 
 	mux.HandleFunc("/api/", auth(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
