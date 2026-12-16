@@ -37,7 +37,7 @@
 | **UI** | `web` | — | `embed` (HTML/CSS/JS) | `webRO`/`webRW` |
 | **shell** | **`rw`** (не отдельный тег) | `rw` | `shell.go`, `mcp_shell.go` | `goRW`/`webRW` + `-allow-shell` |
 | **webview-dbg** | **отдельный модуль** (`x2v0/webview-dbg`) | — | `Pages` (abstract socket), `Handler`, `JS` (`__WEBVIEW_DBG__`) | `/api/devtools/json` (в `goshell`) |
-| **android-api** | **отдельный модуль** (`pkg/android-api/`, `gomobile`) | — | `AndroidAPI` (60+), `AndroidApiImpl`, `JavaBridge` (`dev.mtapi`), `mobile.Start` | MCP `android`+`android_methods`, REST `/api/andr/` |
+| **android-api** | **отдельный модуль** (`pkg/android-api/`, `Process` + JSON-RPC) | — | `AndroidAPI` (60+), `AndroidApiImpl`, `JavaBridge` (`dev.mtapi`) | MCP `android`+`android_methods`, REST `/api/andr/` |
 
 **`shell` = `rw` + `-allow-shell` (runtime).** Отдельного тега `shell` нет: `shell.go` и `mcp_shell.go` — под `//go:build rw`. `ro + -allow-shell` → `log.Fatal("shell requires rw build")` (SRS SHELL-01). Так compile-time гарантирует: **на `ro` shell-кода нет**.
 
@@ -179,12 +179,12 @@
 - **Ограничения:** только Android/Linux (abstract socket); полный Chrome DevTools UI — через `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`; UI (floating DOM tree, debug overlay) — **потом** (`ROADMAP.md` F4).
 - **Тесты:** `debug_test.go` — `TestNormalizeWS`, `TestJS`, `TestPagesMock` (abstract socket + `/json`), `TestPagesNotFound`, `TestHandler`.
 
-## 🤖 android-api (`pkg/android-api/`, `gomobile`, `dev.mtapi`)
+## 🤖 android-api (`pkg/android-api/`, `Process` + JSON-RPC, `dev.mtapi`)
 
-**Android API (60+ методов: battery, wifi, sms, camera, sensors, apps, logcat, ...) — из `mtapi` в `goshell`.** Отдельный кубик (LEGO), **`gomobile`** (`wta` + `gomobile` в `Makefile`).
+**Android API (60+ методов: battery, wifi, sms, camera, sensors, apps, logcat, ...) — из `mtapi` в `goshell`.** Отдельный кубик (LEGO), **`Process` + JSON-RPC** (`JavaBridge`, из `mtapi`).
 - **Java** (`goshell/android/`, пакет `dev.mtapi` — из `mtapi`): `AndroidAPI` (интерфейс, 60+ методов), `AndroidApiImpl` (реализация), `JavaBridge` (JNI-мост), `MainActivity` (`requestAllPermissions`, 18+ dangerous).
-- **Go** (`app/go/pkg/android-api/`): `android-api.go` (`//go:build android` — `mobile.Call("batteryStatus")`), `android_mock.go` (`!android` — фейковые данные).
-- **`gomobile`:** `Makefile` (`gomobile bind` → `.so` → `wta build`); `libgoshell-server.so` — `gomobile` (Go server + `android-api` bind, один `.so`); `ServerService.java` — `mobile.Start` (в том же процессе, не `ProcessBuilder`); `safblob` — Unix-сокет остаётся.
+- **Go** (`app/go/pkg/android-api/`): `android-api.go` (`//go:build android` — JSON-RPC через `Process` + `JavaBridge`), `android_mock.go` (`!android` — фейковые данные).
+- **`Process` + JSON-RPC:** `ServerService.java` — `ProcessBuilder` (как сейчас) + `JavaBridge` (`readerLoop`, JSON-RPC через stdio, из `mtapi`); `safblob` — Unix-сокет остаётся.
 - **MCP:** `android` (1 tool + `method`) + `android_methods` (список 60+ методов).
 - **REST:** `/api/andr/<method>` (короткий префикс `andr`, 60+ endpoints).
 - **Java-пакет `dev.mtapi`** — как есть (из `mtapi`), не переименовываем.

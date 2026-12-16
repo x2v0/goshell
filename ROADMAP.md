@@ -23,7 +23,7 @@
 - **`webview-dbg`:** `github.com/x2v0/webview-dbg` (отдельный модуль); в `goshell` — `/api/devtools/json` (`9b5a7f5`).
 - **`make tests`:** 20/20 (все зелёные).
 - **5 APK:** `make all` → `verify` OK (`93df173`). `keystore.pem` (PEM; `wta 4.5.0` — только PEM, P3).
-- **`android-api` (план D):** `dev.mtapi` (Java, из `mtapi`), `pkg/android-api/` (Go), `gomobile` (Makefile), MCP `android`+`android_methods`, REST `/api/andr/<method>`.
+- **`android-api` (план D):** `dev.mtapi` (Java, из `mtapi`), `pkg/android-api/` (Go), `Process` + JSON-RPC (`JavaBridge`), MCP `android`+`android_methods`, REST `/api/andr/<method>`.
 
 ## Этапы
 
@@ -57,17 +57,17 @@
 | C6 | Импорт в `goshell` (`import "github.com/x2v0/webview-dbg"`) | ✅ | `go build` | C5 |
 | C7 | `go vet && go test` + `make tests` | ✅ | 20/20 | C6 |
 
-### P2 — D. `android-api` кубик (внутри `goshell`, `gomobile`)
+### P2 — D. `android-api` кубик (внутри `goshell`, `Process` + JSON-RPC)
 
 | # | Шаг | Статус | Критерий готовности | Зависит |
 |---|---|---|---|---|
 | D1 | Java: `AndroidAPI`/`AndroidApiImpl`/`JavaBridge`/`MainActivity` (`dev.mtapi`, из `mtapi`) → `goshell/android/` | ⏳ | `javac`/`d8` | C7 |
-| D2 | Go: `app/go/pkg/android-api/` — `//go:build android` (`gomobile.Call`) + `android_mock.go` (`!android`) | ⏳ | `go build` (4 тега + `android`) | D1 |
-| D3 | `goshell` → `gomobile`: `Makefile` (`gomobile bind` → `.so`) + `ServerService.java` (`mobile.Start`, тот же процесс) | ⏳ | 5 APK | D2 |
+| D2 | Go: `app/go/pkg/android-api/` — `//go:build android` (JSON-RPC через `Process` + `JavaBridge`) + `android_mock.go` (`!android`) | ⏳ | `go build` (4 тега + `android`) | D1 |
+| D3 | `goshell`: `ServerService.java` — `ProcessBuilder` (как сейчас) + `JavaBridge` (`readerLoop`, JSON-RPC через stdio) | ⏳ | 5 APK | D2 |
 | D4 | MCP: `android` (1 tool + `method`) + `android_methods` (список 60+) — 60+ методов (`AndroidAPI`) | ⏳ | `tools/list` | D2 |
 | D5 | REST: `/api/andr/<method>` (60+ endpoints: `battery`, `wifi`, `sms_list`, ...) | ⏳ | `httptest` | D2 |
 | D6 | Тесты: mock (хост) + device (Android) | ⏳ | PASS | D4 |
-| D7 | `ARCHITECTURE.md` — секция `android-api` (кубик, `gomobile`, MCP `android`, REST `/api/andr/`) | ⏳ | доки | D6 |
+| D7 | `ARCHITECTURE.md` — секция `android-api` (кубик, `Process`+JSON-RPC, MCP `android`, REST `/api/andr/`) | ⏳ | доки | D6 |
 ### P2 — E. `mtapi` на основе `goshell`
 
 | # | Шаг | Статус | Критерий готовности | Зависит |
@@ -111,4 +111,4 @@
 - `mtapi` — `goshell`-сборка (A). **Да.**
 - `webview-dbg` JS — `/devtools/json` + JS-инъекция (`console.log` → ring), **не** `/api/logs`. **Да.**
 - `webview-dbg` — **самое ценное: DOM inspector**. UI — потом. **Да.**
-- `android-api` — **Java-пакет `dev.mtapi`** (из `mtapi`, как есть), **Go `pkg/android-api/`**, **`gomobile`** (Makefile), **MCP `android` + `android_methods`** (1 tool + method, 60+ методов), **REST `/api/andr/<method>`**. **Да.**
+- `android-api` — **Java-пакет `dev.mtapi`** (из `mtapi`, как есть), **Go `pkg/android-api/`**, **`Process` + JSON-RPC** (`JavaBridge`, из `mtapi`), **MCP `android` + `android_methods`** (1 tool + method, 60+ методов), **REST `/api/andr/<method>`**. **Да.**
