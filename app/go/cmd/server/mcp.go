@@ -14,6 +14,7 @@ import (
 
 	"github.com/x2v0/goshell/app/go/pkg/repository"
 	"github.com/x2v0/goshell/app/go/pkg/repository/github"
+	"github.com/x2v0/goshell/app/go/pkg/android-api"
 )
 
 const mcpProtocolVersion = "2026-07-28"
@@ -338,6 +339,25 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 			},
 		)
 	}
+	tools = append(tools,
+		toolSpec{
+			Name:        "android",
+			Description: "Call an Android API method (batteryStatus, wifiInfo, smsList, cameraPhoto, ...). 65 methods via android_methods.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"method"},
+				"properties": map[string]any{
+					"method": map[string]any{"type": "string"},
+					"params": map[string]any{"type": "object"},
+				},
+			},
+		},
+		toolSpec{
+			Name:        "android_methods",
+			Description: "List available Android API methods (65).",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+	)
 	if mcpShellToolsFn != nil {
 		tools = append(tools, mcpShellToolsFn(ghRepos)...)
 	}
@@ -354,7 +374,7 @@ func mcpResult(w http.ResponseWriter, id any, result any) {
 	json.NewEncoder(w).Encode(rpcResponse{JSONRPC: "2.0", ID: id, Result: result})
 }
 
-func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, opts Options) http.HandlerFunc {
+func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, opts Options, api *androidapi.API) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
@@ -387,14 +407,14 @@ func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github
 		case "tools/list":
 			mcpResult(w, req.ID, map[string]any{"tools": mcpTools(ghRepos)})
 		case "tools/call":
-			mcpToolCall(w, r, repo, bus, ghRepos, req)
+			mcpToolCall(w, r, repo, bus, ghRepos, api, req)
 		default:
 			mcpErr(w, req.ID, -32601, "method not found: "+req.Method)
 		}
 	}
 }
 
-func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, req rpcRequest) {
+func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, api *androidapi.API, req rpcRequest) {
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -891,6 +911,24 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 			return
 		}
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok"}}})
+	case "android":
+		var a struct {
+			Method string         `json:"method"`
+			Params map[string]any `json:"params"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Method == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("method is required"))
+			return
+		}
+		data, err := api.Call(ctx, a.Method, a.Params)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(data)}}})
+	case "android_methods":
+		b, _ := json.Marshal(androidapi.Methods())
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
 	default:
 		if mcpShellCallFn != nil && mcpShellCallFn(ctx, w, req) {
 			return

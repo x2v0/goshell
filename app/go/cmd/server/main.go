@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/subtle"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/x2v0/goshell/app/go/pkg/repository"
 	"github.com/x2v0/goshell/app/go/pkg/repository/github"
+	"github.com/x2v0/goshell/app/go/pkg/android-api"
 
 	webviewdbg "github.com/x2v0/webview-dbg"
 )
@@ -39,7 +41,7 @@ func (ringWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, opts Options) *http.ServeMux {
+func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, opts Options, api *androidapi.API) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
@@ -227,7 +229,7 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus, g
 		http.NotFound(w, r)
 	}))
 
-	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, opts)))
+	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, opts, api)))
 
 	setupUI(mux, token)
 
@@ -285,8 +287,10 @@ func main() {
 		initMCPShellFn(shCfg)
 	}
 	opts := buildOptions(*root, *storageURL, ghRepos, shCfg)
+	api := androidapi.New()
+	api.Start(context.Background())
 	bus := NewBus(100)
-	mux := setupMux(repo, *root, *token, bus, ghRepos, opts)
+	mux := setupMux(repo, *root, *token, bus, ghRepos, opts, api)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	log.Printf("listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
