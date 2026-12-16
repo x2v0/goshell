@@ -18,7 +18,9 @@
 - **`BUGS.md`** — BUG-007…021 + CFG-02.
 - **`SHELL.md`** — политика shell (compile-time + runtime, честно «чего нет», сравнение, TODO).
 - **`ARCHITECTURE.md`** — LEGO (от Матрёшки к Конструктору).
-- **Рабочее дерево:** `api.go` +8 методов + импорты (`time`, `repository`) — **не закоммичено**; `go build` **не проверен**; `mcp.go` +8 tools — **не сделано**; `tests/mcp_github.py` — **не сделано**.
+- **Рабочее дерево:** чистое (A/B закрыты: `928652a`/`05b254c`/`93df173`).
+- **`gh_*`:** 22 tools (`gh_release_*`/`gh_commit_*`/`gh_branch_*`/`gh_file_delete`).
+- **5 APK:** `make all` → `verify` OK (`93df173`). `keystore.pem` (PEM; `wta 4.5.0` — только PEM, P3).
 
 ## Этапы
 
@@ -26,18 +28,18 @@
 
 | # | Шаг | Статус | Критерий готовности | Зависит |
 |---|---|---|---|---|
-| A1 | `go build` (4 тега) — `api.go` + импорты | ⏳ | `rc=0` | — |
-| A2 | `mcp.go` +8 tools (`gh_release_list`/`get`/`create`, `gh_commit_list`/`get`, `gh_branch_list`/`create`, `gh_file_delete`) | ⏳ | 22 tools в `tools/list` | A1 |
-| A3 | `tests/mcp_github.py` +8 тестов + mock-ответы | ⏳ | `test-mcp-github` PASS | A2 |
-| A4 | `go vet && go test` (4 тега) + `make tests` | ⏳ | 20/20, `rc=0` | A3 |
-| A5 | Коммит `feat: gh_* +8 (22 tools)` + push | ⏳ | push | A4 |
-| A6 | `ARCHITECTURE.md`/`README.md` — 14 → 22 tools | ⏳ | доки | A5 |
+| A1 | `go build` (4 тега) — `api.go` + импорты | ✅ | `rc=0` | — |
+| A2 | `mcp.go` +8 tools (`gh_release_list`/`get`/`create`, `gh_commit_list`/`get`, `gh_branch_list`/`create`, `gh_file_delete`) | ✅ | 22 tools в `tools/list` | A1 |
+| A3 | `tests/mcp_github.py` +8 тестов + mock-ответы | ✅ | `test-mcp-github` PASS | A2 |
+| A4 | `go vet && go test` (4 тега) + `make tests` | ✅ | 20/20, `rc=0` | A3 |
+| A5 | Коммит `feat: gh_* +8 (22 tools)` + push | ✅ | push | A4 |
+| A6 | `ARCHITECTURE.md`/`README.md` — 14 → 22 tools | ✅ | доки | A5 |
 
 ### P1 — B. `make verify` (5 APK)
 
 | # | Шаг | Статус | Критерий готовности | Зависит |
 |---|---|---|---|---|
-| B1 | `make verify` — 5 APK, `jniLibs.sha256` ×4 уникальных | ⏳ | PASS | A5 |
+| B1 | `make verify` — 5 APK, `jniLibs.sha256` ×4 уникальных | ✅ | PASS | A5 |
 | B2 | (опц.) `make release` — bump + 5 APK | ⏳ | APK на GitHub | B1 |
 
 ### P1 — C. `webview-dbg` (отдельный Go-модуль `x2v0/webview-dbg`)
