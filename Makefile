@@ -74,15 +74,17 @@ $(BUILD_DIR)/webRW.apk: $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/server_web_rw
 # ---- Staging (simple, no ifs) ----
 stage-headless:  ## Stage Java sources for headless (goRO/goRW)
 	@rm -rf app/android/app/src/main/java/com/x2v0/goshell
-	@mkdir -p app/android/app/src/main/java/com/x2v0/goshell app/android/app/src/main/jniLibs/arm64-v8a
+	@mkdir -p app/android/app/src/main/java/com/x2v0/goshell app/android/app/src/main/jniLibs/arm64-v8a app/android/app/src/main/java/dev/mtapi
 	@cp android/BaseMainActivity.java android/ServerService.java android/ServerLauncher.java android/ImportHelper.java app/android/app/src/main/java/com/x2v0/goshell/
+	@cp android/AndroidAPI.java android/AndroidApiImpl.java android/JavaBridge.java android/AndroidPermissions.java android/DiagLog.java app/android/app/src/main/java/dev/mtapi/
 	@cp android/MainActivity.headless.java app/android/app/src/main/java/com/x2v0/goshell/MainActivity.java
 	@cp android/AndroidManifest.headless.xml app/android/app/src/main/AndroidManifest.xml
 
 stage-web:  ## Stage Java sources for web (webRO/webRW)
 	@rm -rf app/android/app/src/main/java/com/x2v0/goshell
-	@mkdir -p app/android/app/src/main/java/com/x2v0/goshell app/android/app/src/main/jniLibs/arm64-v8a
+	@mkdir -p app/android/app/src/main/java/com/x2v0/goshell app/android/app/src/main/jniLibs/arm64-v8a app/android/app/src/main/java/dev/mtapi
 	@cp android/BaseMainActivity.java android/ServerService.java android/ServerLauncher.java android/ImportHelper.java app/android/app/src/main/java/com/x2v0/goshell/
+	@cp android/AndroidAPI.java android/AndroidApiImpl.java android/JavaBridge.java android/AndroidPermissions.java android/DiagLog.java app/android/app/src/main/java/dev/mtapi/
 	@cp android/MainActivity.web.java app/android/app/src/main/java/com/x2v0/goshell/MainActivity.java
 	@cp android/AndroidManifest.web.xml app/android/app/src/main/AndroidManifest.xml
 

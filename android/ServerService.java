@@ -17,6 +17,8 @@ import android.os.Build;
 import android.os.IBinder;
 import android.provider.DocumentsContract;
 import android.util.Log;
+import dev.mtapi.AndroidApiImpl;
+import dev.mtapi.JavaBridge;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -42,6 +44,7 @@ public class ServerService extends Service {
     private volatile String currentTree;
     private volatile String currentToken;
     private Thread logThread;
+    private JavaBridge bridge;
     public static volatile String lastLog = "";
 
     private void logv(String msg) {
@@ -113,23 +116,11 @@ public class ServerService extends Service {
                 "-log-level", "info",
                 "-token", currentToken
             );
-            pb.redirectErrorStream(true);
+            pb.redirectErrorStream(false);
             process = pb.start();
             logv("server started");
-            final Process p = process;
-            logThread = new Thread(() -> {
-                StringBuilder sb = new StringBuilder();
-                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
-                    String line;
-                    while ((line = r.readLine()) != null) {
-                        sb.append(line).append('\n');
-                        if (sb.length() > 16384) sb.delete(0, sb.length() - 16384);
-                        lastLog = sb.toString();
-                    }
-                } catch (Exception e) { logv("log reader ended: " + e); }
-            }, "srv-log");
-            logThread.setDaemon(true);
-            logThread.start();
+            bridge = new JavaBridge(this, new AndroidApiImpl(this), process);
+            bridge.start();
 
             startSafServer();
         } catch (Exception e) {
@@ -413,6 +404,7 @@ public class ServerService extends Service {
 
     @Override
     public void onDestroy() {
+        if (bridge != null) bridge.stop();
         if (process != null) process.destroy();
         if (safServer != null) try { safServer.close(); } catch (IOException ignored) {}
         super.onDestroy();
