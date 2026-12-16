@@ -4,7 +4,7 @@
 1. server_rw на 8363 с -gh owner/repo1 -allow-shell (mock GITHUB_API_BASE).
 2. GET /api/options -> github=["owner/repo1"], shell={allow:true,...}, storage.
 3. server/discover -> capabilities.experimental.goshell == options.
-4. tools/list -> 4 (file_*) + 10 (gh_*) + shell_exec = 15.
+4. tools/list -> 3 (file_*) + 19 (gh_*) + shell_exec = 23.
 5. server_rw на 8364 без -gh/-allow-shell -> github/shell отсутствуют, tools/list = 3.
 """
 import sys, json, urllib.request, urllib.error
@@ -58,10 +58,10 @@ expect((exp.get("shell") or {}).get("allow") is True, "discover options.shell.al
 if "storage" in exp:
     expect(exp["storage"] in ("safblob", "file", "github"), "discover options.storage = %r" % (exp["storage"],))
 
-# 3. tools/list -> 15 (3 file_* + 10 gh_* + shell_exec)
+# 3. tools/list -> 23 (3 file_* + 19 gh_* + shell_exec)
 code, resp = rpc(RPC, "tools/list", req_id=2)
 names = [t["name"] for t in resp["result"]["tools"]]
-expect(len(names) == 15, "tools/list: 15 инструментов (%r)" % (names,))
+expect(len(names) == 23, "tools/list: 23 инструмента (%r)" % (names,))
 expect("shell_exec" in names and "gh_list" in names, "tools/list: shell_exec + gh_*")
 
 # 4. без -gh/-allow-shell: /api/options без github/shell, tools/list = 3

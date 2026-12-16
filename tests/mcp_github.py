@@ -25,6 +25,7 @@ TREE = {"tree": [
 ]}
 CONTENTS = {"README.md": b"hello", "docs/a.md": b"abc"}
 PUTS = []
+DELETES = []
 
 class MockGitHub(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -39,8 +40,26 @@ class MockGitHub(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
     def do_GET(self):
-        if "/repos/" in self.path and "/git/" not in self.path and "/contents/" not in self.path and "/issues" not in self.path and "/pulls" not in self.path:
-            self._json(200, {"default_branch": "main"}); return
+        # --- Releases / Commits / Branches / Git refs ---
+        if "/releases/" in self.path:
+            self._json(200, {"id": 1, "tag_name": "v1.0.0", "name": "Release 1", "body": "b", "draft": False, "html_url": "u1"})
+            return
+        if "/releases" in self.path:
+            self._json(200, [{"id": 1, "tag_name": "v1.0.0", "name": "Release 1", "body": "b", "draft": False, "html_url": "u1"}])
+            return
+        if "/commits/" in self.path:
+            self._json(200, {"sha": "abc123", "commit": {"message": "init", "author": {"name": "x", "date": "2026-01-01"}}, "html_url": "u2"})
+            return
+        if "/commits" in self.path:
+            self._json(200, [{"sha": "abc123", "commit": {"message": "init", "author": {"name": "x", "date": "2026-01-01"}}, "html_url": "u2"}])
+            return
+        if "/branches" in self.path:
+            self._json(200, [{"name": "main", "commit": {"sha": "abc"}, "protected": True}])
+            return
+        if "/git/ref/heads/" in self.path:
+            self._json(200, {"object": {"sha": "abc"}})
+            return
+        # --- Tree / Contents ---
         if "/git/trees/" in self.path:
             self._json(200, TREE); return
         if "/contents/" in self.path:
@@ -50,6 +69,7 @@ class MockGitHub(BaseHTTPRequestHandler):
                                  "encoding": "base64", "sha": "s-" + p})
                 return
             self._json(404, {"message": "Not Found"}); return
+        # --- Issues / Pulls / Search ---
         if "/issues" in self.path:
             self._json(200, [{"number": 1, "title": "bug", "state": "open", "body": "b", "html_url": "u1"}])
             return
@@ -59,10 +79,19 @@ class MockGitHub(BaseHTTPRequestHandler):
         if "/search/code" in self.path:
             self._json(200, {"total_count": 1, "items": [{"name": "main.go", "path": "main.go", "html_url": "u3"}]})
             return
+        # --- default_branch (fallback, в конце) ---
+        if "/repos/" in self.path:
+            self._json(200, {"default_branch": "main"}); return
         self._json(404, {"message": "Not Found"})
     def do_POST(self):
         n = int(self.headers.get("Content-Length", "0"))
         body = json.loads(self.rfile.read(n) or b"{}")
+        if "/releases" in self.path:
+            self._json(201, {"id": 2, "tag_name": body.get("tag_name", ""), "name": body.get("name", ""), "body": body.get("body", ""), "draft": False, "html_url": "u4"})
+            return
+        if "/git/refs" in self.path:
+            self._json(201, {"ref": body.get("ref", ""), "object": {"sha": body.get("sha", "")}})
+            return
         if "/issues" in self.path:
             self._json(201, {"number": 10, "title": body.get("title", ""), "state": "open", "body": body.get("body", ""), "html_url": "u10"})
             return
@@ -78,6 +107,12 @@ class MockGitHub(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n) or b"{}")
         PUTS.append({"path": self.path, "body": body})
         self._json(200, {"content": {"path": self.path}, "commit": {"sha": "abc"}})
+
+    def do_DELETE(self):
+        n = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(n) or b"{}")
+        DELETES.append({"path": self.path, "body": body})
+        self._json(200, {"content": None, "commit": {"sha": "del"}})
 
 def start_mock():
     srv = HTTPServer(("127.0.0.1", PORT), MockGitHub)
@@ -113,7 +148,7 @@ start_mock()
 # 1. tools/list -> 6
 code, resp = rpc("tools/list", req_id=1)
 names = [t["name"] for t in resp["result"]["tools"]]
-expect(len(names) == 14, "tools/list: 14 инструментов (%r)" % (names,))
+expect(len(names) == 22, "tools/list: 22 инструмента (%r)" % (names,))
 expect("gh_list" in names and "gh_read" in names and "gh_write" in names,
        "tools/list: gh_* (list/read/write) есть")
 
@@ -191,5 +226,49 @@ expect("reset" in rl, "gh_rate: reset есть")
 
 # --- GH-27: default_branch (без ?branch= -> GET /repos/owner/repo1) ---
 expect("gh_rate" in names, "tools/list: gh_rate есть")
+
+# --- gh_release/commit/branch/file_delete (+8 tools) ---
+expect("gh_release_list" in names and "gh_commit_list" in names and "gh_branch_list" in names
+       and "gh_file_delete" in names, "tools/list: gh_release/commit/branch/file_delete есть")
+
+r = tool("gh_release_list", {"repo": "owner/repo1"}, 16)
+expect(not r.get("isError"), "gh_release_list -> ok")
+rels = json.loads(r["content"][0]["text"])
+expect(rels[0]["tag_name"] == "v1.0.0", "gh_release_list: v1.0.0")
+
+r = tool("gh_release_get", {"repo": "owner/repo1", "id": 1}, 17)
+expect(not r.get("isError"), "gh_release_get -> ok")
+rel = json.loads(r["content"][0]["text"])
+expect(rel["tag_name"] == "v1.0.0", "gh_release_get: v1.0.0")
+
+r = tool("gh_release_create", {"repo": "owner/repo1", "tag": "v2.0.0", "name": "Release 2"}, 18)
+expect(not r.get("isError"), "gh_release_create -> ok")
+rel = json.loads(r["content"][0]["text"])
+expect(rel["tag_name"] == "v2.0.0", "gh_release_create: v2.0.0")
+
+r = tool("gh_commit_list", {"repo": "owner/repo1"}, 19)
+expect(not r.get("isError"), "gh_commit_list -> ok")
+commits = json.loads(r["content"][0]["text"])
+expect(commits[0]["sha"] == "abc123", "gh_commit_list: abc123")
+
+r = tool("gh_commit_get", {"repo": "owner/repo1", "sha": "abc123"}, 20)
+expect(not r.get("isError"), "gh_commit_get -> ok")
+c = json.loads(r["content"][0]["text"])
+expect(c.get("commit", {}).get("message") == "init", "gh_commit_get: commit.message=init")
+
+r = tool("gh_branch_list", {"repo": "owner/repo1"}, 21)
+expect(not r.get("isError"), "gh_branch_list -> ok")
+branches = json.loads(r["content"][0]["text"])
+expect(branches[0]["name"] == "main", "gh_branch_list: main")
+
+r = tool("gh_branch_create", {"repo": "owner/repo1", "name": "feat"}, 22)
+expect(not r.get("isError"), "gh_branch_create -> ok")
+br = json.loads(r["content"][0]["text"])
+expect(br["name"] == "feat", "gh_branch_create: feat")
+
+r = tool("gh_file_delete", {"repo": "owner/repo1", "path": "README.md", "message": "rm"}, 23)
+expect(not r.get("isError"), "gh_file_delete -> ok")
+expect(r["content"][0]["text"] == "ok", "gh_file_delete: ok")
+expect(len(DELETES) == 1, "DELETE вызван 1 раз")
 
 print("=== MCP_GITHUB: ALL PASSED ===")

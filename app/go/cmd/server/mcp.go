@@ -239,6 +239,103 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 					},
 				},
 			},
+			toolSpec{
+				Name:        "gh_release_list",
+				Description: "List GitHub releases (repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_release_get",
+				Description: "Get a GitHub release by id (id, repo?).",
+				InputSchema: map[string]any{
+					"type":     "object",
+					"required": []string{"id"},
+					"properties": map[string]any{
+						"id":   map[string]any{"type": "integer"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_release_create",
+				Description: "Create a GitHub release (tag, name?, body?, repo?).",
+				InputSchema: map[string]any{
+					"type":     "object",
+					"required": []string{"tag"},
+					"properties": map[string]any{
+						"tag":  map[string]any{"type": "string"},
+						"name": map[string]any{"type": "string"},
+						"body": map[string]any{"type": "string"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_commit_list",
+				Description: "List GitHub commits (path?, limit?, repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"path":  map[string]any{"type": "string"},
+						"limit": map[string]any{"type": "integer", "description": "default 30, max 100"},
+						"repo":  map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_commit_get",
+				Description: "Get a GitHub commit by sha (sha, repo?).",
+				InputSchema: map[string]any{
+					"type":     "object",
+					"required": []string{"sha"},
+					"properties": map[string]any{
+						"sha":  map[string]any{"type": "string"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_branch_list",
+				Description: "List GitHub branches (repo?).",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_branch_create",
+				Description: "Create a GitHub branch (name, from?, repo?).",
+				InputSchema: map[string]any{
+					"type":     "object",
+					"required": []string{"name"},
+					"properties": map[string]any{
+						"name": map[string]any{"type": "string"},
+						"from": map[string]any{"type": "string", "description": "source branch (default: repo branch)"},
+						"repo": map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
+			toolSpec{
+				Name:        "gh_file_delete",
+				Description: "Delete a file from GitHub (path, message?, repo?).",
+				Annotations: map[string]any{"destructiveHint": true},
+				InputSchema: map[string]any{
+					"type":     "object",
+					"required": []string{"path"},
+					"properties": map[string]any{
+						"path":    map[string]any{"type": "string"},
+						"message": map[string]any{"type": "string"},
+						"repo":    map[string]any{"type": "string", "description": repoDesc},
+					},
+				},
+			},
 		)
 	}
 	if mcpShellToolsFn != nil {
@@ -628,6 +725,172 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		}
 		b, _ := json.Marshal(out)
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_release_list":
+		var a struct {
+			Repo string `json:"repo"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		rels, err := gh.ListReleases(ctx)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(rels)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_release_get":
+		var a struct {
+			ID   int    `json:"id"`
+			Repo string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.ID == 0 {
+			mcpToolError(w, req.ID, fmt.Errorf("id is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		rel, err := gh.GetRelease(ctx, a.ID)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(rel)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_release_create":
+		var a struct {
+			Tag  string `json:"tag"`
+			Name string `json:"name"`
+			Body string `json:"body"`
+			Repo string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Tag == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("tag is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		rel, err := gh.CreateRelease(ctx, a.Tag, a.Name, a.Body)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(rel)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_commit_list":
+		var a struct {
+			Path  string `json:"path"`
+			Limit int    `json:"limit"`
+			Repo  string `json:"repo"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		commits, err := gh.ListCommits(ctx, a.Path, a.Limit)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(commits)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_commit_get":
+		var a struct {
+			SHA  string `json:"sha"`
+			Repo string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.SHA == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("sha is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		c, err := gh.GetCommit(ctx, a.SHA)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(c)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_branch_list":
+		var a struct {
+			Repo string `json:"repo"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		branches, err := gh.ListBranches(ctx)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(branches)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_branch_create":
+		var a struct {
+			Name string `json:"name"`
+			From string `json:"from"`
+			Repo string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Name == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("name is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		br, err := gh.CreateBranch(ctx, a.Name, a.From)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		b, _ := json.Marshal(br)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "gh_file_delete":
+		var a struct {
+			Path    string `json:"path"`
+			Message string `json:"message"`
+			Repo    string `json:"repo"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Path == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("path is required"))
+			return
+		}
+		gh, ok := resolveGHRepo(ghRepos, a.Repo)
+		if !ok {
+			mcpToolError(w, req.ID, fmt.Errorf("%s", ghRepoErr(ghRepos, a.Repo)))
+			return
+		}
+		if err := gh.DeleteFile(ctx, a.Path, a.Message); err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: "ok"}}})
 	default:
 		if mcpShellCallFn != nil && mcpShellCallFn(ctx, w, req) {
 			return
