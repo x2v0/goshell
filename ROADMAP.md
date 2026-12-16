@@ -67,7 +67,7 @@
 | D4 | MCP: `android` (1 tool + `method`) + `android_methods` (список 60+) — 60+ методов (`AndroidAPI`) | ✅ | `tools/list` | D2 |
 | D5 | REST: `/api/andr/<method>` (60+ endpoints: `battery`, `wifi`, `sms_list`, ...) | ✅ | `httptest` | D2 |
 | D6 | Тесты: mock (хост) + device (Android) | ✅ (mock) | PASS | D4 |
-| D7 | `ARCHITECTURE.md` — секция `android-api` (кубик, `Process`+JSON-RPC, MCP `android`, REST `/api/andr/`) | ⏳ | доки | D6 |
+| D7 | `ARCHITECTURE.md` — секция `android-api` (кубик, `Process`+JSON-RPC, MCP `android`, REST `/api/andr/`) | ✅ | доки | D6 |
 ### P2 — E. `mtapi` на основе `goshell`
 
 | # | Шаг | Статус | Критерий готовности | Зависит |
