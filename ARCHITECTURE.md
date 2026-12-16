@@ -1,20 +1,62 @@
-# goshell Architecture
+# goshell Architecture: от Матрёшки к LEGO
 
-`goshell` — Android-бэкенд на Go. Использует архитектуру «Матрешка» (5 уровней сборки).
+`goshell` — Android-бэкенд на Go. **LEGO-модель**: кубики (build tags) комбинируются, а не вкладываются.
 
-## 🏗 Уровни сборки
+## 🧱 Почему не Матрёшка
 
-1. **base.apk** — пустой скелет (без WebView, минимальные разрешения).
-2. **goRO.apk** — на базе `base` + Headless Go Server (Read-Only).
-3. **goRW.apk** — на базе `goRO` + SAF Write.
-4. **webRO.apk** — на базе `goRO` + WebView UI (Read-Only).
-5. **webRW.apk** — на базе `webRO` + SAF Write.
+Раньше было 5 вложенных APK (`base → goRO → goRW → webRO → webRW`). Фичи (SSE, WS, GitHub, MCP, shell) «просочились» в них без новых слоёв:
 
-## 📂 Go Build Tags
+- `shell.go` без build-тега → `shell_exec` работал на `ro` (обходил RO-семантику, **BUG-021**).
+- Линейка `ro → rw → sse → ws → gh → mcp → shell` = 30+ APK (комбинаторный взрыв, ×N тестов, иллюзорная permissions-минимизация — манифест один).
+- `mcp.go` знал про `shCfg` (`*shellCfg`) → `ro` компилировался с shell-кодом.
 
-- `//go:build !rw` (По умолчанию) — только `fs` (локальные файлы).
-- `//go:build rw` — подключает `safblob` (прямой Unix-сокет без тяжелых библиотек).
-- `//go:build web` — включает `embed` с HTML/CSS/JS для дашборда.
+**LEGO** — две оси + кубики. Каждый кубик — **build tag**; compile-time гарантии (не runtime-флаги там, где это важно).
+
+## 🎛 Две оси
+
+| Ось | Значения | Что даёт |
+|---|---|---|
+| **Права** | `ro` / `rw` | RO-семантика (BUG-007): `readOnlyRepo`, `ErrReadOnly` → 405 |
+| **UI** | headless / `web` | WebView + `embed` (HTML/CSS/JS) |
+
+**4 базовых APK** (плюс `base` — пустая плата):
+
+| APK | Права | UI | Build tags |
+|---|---|---|---|
+| `base.apk` | — | — | (пустой скелет, без Go-сервера) |
+| `goRO.apk` | `ro` | headless | `!rw && !web` |
+| `goRW.apk` | `rw` | headless | `rw && !web` |
+| `webRO.apk` | `ro` | `web` | `!rw && web` |
+| `webRW.apk` | `rw` | `web` | `rw && web` |
+
+## 🧩 Кубики (build tags)
+
+| Кубик | Build tag | Требует | Что включает | APK |
+|---|---|---|---|---|
+| **RO/RW** | `rw` | — | `safblob`, `shell.go` (`shellExec`), `mcp_shell.go` | `goRW`/`webRW` |
+| **UI** | `web` | — | `embed` (HTML/CSS/JS) | `webRO`/`webRW` |
+| **shell** | **`rw`** (не отдельный тег) | `rw` | `shell.go`, `mcp_shell.go` | `goRW`/`webRW` + `-allow-shell` |
+
+**`shell` = `rw` + `-allow-shell` (runtime).** Отдельного тега `shell` нет: `shell.go` и `mcp_shell.go` — под `//go:build rw`. `ro + -allow-shell` → `log.Fatal("shell requires rw build")` (SRS SHELL-01). Так compile-time гарантирует: **на `ro` shell-кода нет**.
+
+## 🪝 Compile-time hooks
+
+`mcp.go` (общий, без тега) не знает про shell. Хуки — переменные, `nil` в `ro`, устанавливаются в `rw`-файлах через `init()`:
+
+| Hook | Где объявлен | Где устанавливается | В `ro` | В `rw` |
+|---|---|---|---|---|
+| `mcpShellToolsFn` | `mcp.go` | `mcp_shell.go` (`initMCPShell`) | `nil` | `func(ghRepos) []toolSpec` |
+| `mcpShellCallFn` | `mcp.go` | `mcp_shell.go` (`initMCPShell`) | `nil` | `func(ctx, w, req) bool` |
+| `initMCPShellFn` | `mcp.go` | `mcp_shell.go` (`init()`) | `nil` | `initMCPShell(shCfg)` |
+
+`main.go` после `newShellCfg`: `if initMCPShellFn != nil { initMCPShellFn(shCfg) }`.
+
+## 📂 Go Build Tags (файлы)
+
+- `//go:build !rw` (по умолчанию) — только `fs` (локальные файлы); `shellExec` **нет**.
+- `//go:build rw` — `safblob` (Unix-сокет), `shell.go` (`shellExec`/`shellDenied`/`truncate`), `mcp_shell.go`.
+- `//go:build web` — `embed` UI.
+- `shellcfg.go` — **без тега**: `shellCfg` (тип), `newShellCfg`, `defaultShellAllow` (данные, без `exec`).
 
 ## 🎚 Variant / mode (`variant_*.go`)
 
@@ -25,16 +67,14 @@
 | `variant_webRO.go` | `!rw && web` | `webRO` | `ro` |
 | `variant_webRW.go` | `rw && web` | `webRW` | `rw` |
 
-`variant`/`mode` — compile-time константы (по build tags). `/api/options` отдаёт их.
+`variant`/`mode` — compile-time константы. `/api/options` отдаёт их.
 
 ## 📡 IPC v1 (Go ↔ Java, `safblob`)
 
-Контракт — `docs/IPC-v1.md`. Кратко:
-
+Контракт — `docs/IPC-v1.md`:
 - Заголовок: `<op> <relLen> <rel>\n`, `relLen` — байты UTF-8; `rel` читается ровно `relLen` байт.
 - `READ`/`WRITE`: `<op> <relLen> <rel> <off> <len>\n` + тело для `WRITE`.
-- `LIST 0` = корень (`relLen=0` → пустой `rel`).
-- Ответ: `OK <n>\n` + данные; `ERR <code> <msg>\n` (`bad request` / `not found` / `incomplete` / `unsupported`).
+- `LIST 0` = корень; ответ: `OK <n>\n` + данные или `ERR <code> <msg>\n`.
 - Побайтовый разбор (`readToken`/`readNBytes`), **не** `split(" ")`.
 
 ## 🔌 REST API
@@ -43,106 +83,116 @@
 Пустой `-token ""` → отказ старта (`log.Fatal`, SRS API-03).
 
 - `GET /api/logs` — до 500 строк журнала (in-memory ring).
-- `GET /api/files` — список (query `dir`); `?path=<path>` — содержимое одного файла (`repo.Get`, 404 если нет).
-  `POST /api/files` — сохранить (`path`,`content`).
-  Прочие методы → **405** + `Allow: GET, POST` (SRS DAT-06).
-- `GET /api/options` — `{"root":"<alias>","mode":"ro|rw","variant":"goRO|...","version":"0.1.8","endpoints":[...]}`
-- `POST /api/files` — `requestId` **обязателен** (SRS Write intent, 400); `idemLog` (100), повтор с тем же `requestId` → из журнала; `ErrUnknownResult` → 503.
-- `GET /api/events` — **SSE** (`text/event-stream`): `?topic=a,b` (пусто = `*`), `?lastId=N` (replay из ring), `?wait=25s` — **long-polling** (200 JSON-массив / 204 по таймауту). `POST` → 405.
-- `GET /api/ws` — **WebSocket** (RFC 6455, stdlib, zero deps): `?topic=&lastId=&read=0`; `GET` только (405); auth как REST. См. `ws.go`.
-- `GET /api/saf` — planned (не реализовано, 404).
-- Неизвестные `/api/*` → **404** (SRS DAT-06).
+- `GET /api/files` — список (`dir`); `?path=<path>` — содержимое (`repo.Get`, 404 если нет).
+  `POST /api/files` — сохранить (`path`,`content`). Прочие методы → **405** + `Allow: GET, POST`.
+- `GET /api/options` — `Options`: `root`, `mode`, `variant`, `version`, `endpoints`, `github` (если `-gh`), `shell` (только `rw` + `-allow-shell`), `storage`. Единый источник с `server/discover`.
+- `POST /api/files` — `requestId` **обязателен** (SRS Write intent, 400); `idemLog` (100), повтор → из журнала; `ErrUnknownResult` → 503.
+- `GET /api/events` — **SSE**: `?topic=a,b` (пусто = `*`), `?lastId=N` (replay из ring), `?wait=25s` — **long-polling** (200 JSON / 204). `POST` → 405.
+- `GET /api/ws` — **WebSocket** (RFC 6455, stdlib, zero deps): `?topic=&lastId=&read=0`; `GET` только (405); auth как REST.
+- `GET /api/saf` — planned (404).
+- Неизвестные `/api/*` → **404**.
 
 ## 🔔 События (`events.go`)
 
 `Bus` — in-memory шина: `subs map[string][]chan Event`, `ring` (100), `nextID`.
-- `Emit(topic, data any)` — создаёт `Event{ID, Topic, TS, Data}`, кладёт в ring, шлёт в `subs[topic]` + `subs["*"]` (дедуп каналов, неблокирующе: `select/default`).
-- `Subscribe(topics, lastID)` — подписка; `lastID > 0` → replay из ring (для `"*"` — все, для топика — по `e.Topic`). Возвращает `(ch, unsub)`.
-- **Топики** — любые строки (`file` сейчас; `log`, `build`, `repo` — без правок `Bus`). `"*"` — wildcard.
-- **Транспорт** — три представления одного `Bus`: SSE (`GET /api/events`, `?topic=&lastId=`), long-polling (`?wait=` → 200 JSON / 204) и WebSocket (`GET /api/ws`, stdlib, zero deps).
-- `Emit("file", {"path": ...})` — на успешный `POST /api/files` (после `Save`, до `idemPut`).
+- `Emit(topic, data any)` — `Event{ID, Topic, TS, Data}`, в ring, в `subs[topic]` + `subs["*"]` (дедуп, неблокирующе: `select/default`).
+- `Subscribe(topics, lastID)` — `lastID > 0` → replay из ring. Возвращает `(ch, unsub)`.
+- **Топики** — любые строки (`file`; `log`, `build`, `repo` — без правок `Bus`). `"*"` — wildcard.
+- **Транспорт** — три представления одного `Bus`: SSE, long-polling, WebSocket.
+- `Emit("file", {"path": ...})` — на успешный `POST /api/files`.
 
 ## 🌐 WebSocket (`ws.go`)
 
-`/api/ws` — третье представление `Bus` (stdlib, zero deps, без внешних пакетов).
-- **Handshake**: `Sec-WebSocket-Key` → `Sec-WebSocket-Accept` (SHA-1 + GUID), `101 Switching Protocols`, `Sec-WebSocket-Version: 13`.
-- **Фреймы**: чтение (7/16/64-bit длина, mask/unmask, клиент обязан маскировать), запись (сервер не маскирует); `wsReadMessage` склеивает фрагменты (`0x0` continuation).
-- **`wmu sync.Mutex`** — сериализация записи (горутина чтения + основной цикл + ping).
-- **`?read=0`** — CloseRead: клиент только слушает, читающая горутина не запускается.
-- **Close** — код и причина читаются из `0x8` (`1000` normal, `1009` message too big), логируются; при overflow (`> maxFrameSize`) → `closeWith(1009)`.
+`/api/ws` — третье представление `Bus` (stdlib, zero deps).
+- **Handshake**: `Sec-WebSocket-Key` → `Sec-WebSocket-Accept` (SHA-1 + GUID), `101`, version 13.
+- **Фреймы**: 7/16/64-bit длина, mask/unmask (клиент обязан маскировать); `wsReadMessage` склеивает фрагменты (`0x0`).
+- **`wmu sync.Mutex`** — сериализация записи. **`?read=0`** — CloseRead.
+- **Close** — код/причина из `0x8` (`1000` normal, `1009` message too big); overflow → `closeWith(1009)`.
 - **`maxFrameSize`** (1 MiB) + overflow-проверка `ln > math.MaxInt32` до `make` (CVE-2020-27813).
-- **`sync.Pool`** для payload-буферов (zero-alloc, `wszero`-стиль).
-- **Ping** — своя горутина (`30s`), pong клиента → ответ из читающей горутины.
-- **Топики / replay** — как у SSE: `?topic=a,b` (пусто = `*`), `?lastId=N`.
-- **Auth** — как REST: `Authorization: Bearer`, `?token=` → 401; `POST` → 405.
+- **`sync.Pool`** для payload-буферов. **Ping** — своя горутина (`30s`).
+- **Топики / replay** — как у SSE. **Auth** — как REST.
 
 ## 🐙 GitHub Repository (`pkg/repository/github`) + DoH (`pkg/dns`)
 
 `Repository` — второй источник (рядом с `fs` и `safblob`). `-storage-url github://owner/repo?branch=main`.
-- **`ParseURL`** — `github://owner/repo?branch=main` (branch по умолчанию `main`).
-- **`List(ctx, dir)`** — `GET /repos/{owner}/{repo}/git/trees/{branch}?recursive=1` → фильтр по `dir`, верхний уровень.
-- **`Get(ctx, path)`** — `GET /repos/{owner}/{repo}/contents/{path}?ref={branch}` → base64 decode.
-- **`Save(ctx, path, data)`** → commit: `GET /contents/{path}?ref={branch}` (sha, если есть; 404 → новый) → `PUT /contents/{path}` (`{message, content: base64, branch, sha?}`).
-  Без `GITHUB_TOKEN` → `ErrReadOnly`. 409 → `ErrUnknownResult`. Ошибка → `github: put ...`.
-- **Кэш `tree`** — TTL 60s (`treeMu`, `treeCache`, `treeExp`, `ttlTree`). `tree()` берёт из кэша, иначе fetch + сохранить.
-  `Refresh()` и `Save()` инвалидируют (`treeCache = nil`, `treeExp = zero`).
-- **Токен:** `GITHUB_TOKEN` (env). **`GITHUB_API_BASE`** — для mock (`tests/github_repo.py`).
-- **`User-Agent: goshell`** (GitHub API требует), `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Client.Timeout = 30s`, `do()` — `context.Background()`.
-- **`storage_ro.go` / `storage_rw.go`** — `github://` → `github.New` (до `fs`/`safblob`); в `ro` — обёрнут в `readOnlyRepo{gh}` (goRO не пишет в GitHub).
-- **`main.go`** — `GET /api/files?path=` → `repo.Get` (200/404), иначе `List(dir)`.
+- **`ParseURL`** — `github://owner/repo?branch=main` (branch пуст → `ensureBranch` → `GET /repos/{o}/{r}` → `default_branch`, **GH-27**).
+- **`List(ctx, dir)`** — `GET /repos/{owner}/{repo}/git/trees/{branch}?recursive=1` → фильтр по `dir`.
+- **`Get(ctx, path)`** — `doETag` (`If-None-Match` → 304 → из `contentCache`) → base64/raw (**GH-26**).
+- **`Save(ctx, path, data)`** → commit: `GET /contents/{path}?ref={branch}` (sha) → `PUT /contents/{path}`.
+  Без `GITHUB_TOKEN` → `ErrReadOnly`. 409 → `ErrUnknownResult`.
+- **Кэш `tree`** — TTL 60s (`treeMu`, `treeCache`, `treeExp`, `treeETag`, `ttlTree`). `tree()`: из кэша → иначе `doETag` (`304` → из кэша, `treeExp` обновлён).
+  `Refresh()` (**BUG-020** deadlock fix) и `Save()` инвалидируют.
+- **Кэш `content`** — TTL 30s (`contentMu`, `contentCache`, `contentEntry{etag, data, exp}`, `ttlContent`). `Get()` — `doETag` (`304` → из кэша), base64 и raw кэшируются.
+- **ETag** (**GH-26**): `doETag(ctx, method, path, etag)` — `If-None-Match`; 304 → данные из кэша.
+- **`default_branch`** (**GH-27**): `ensureBranch(ctx)` — лениво, если `branch == ""`.
+- **Тесты:** `github_test.go` — `TestRefreshNoDeadlock` (2s timeout), `TestRefreshClearsCache`, `TestGetETag304`.
+- **Токен:** `GITHUB_TOKEN` (env). **`GITHUB_API_BASE`** — для mock.
+- **`User-Agent: goshell`**, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Client.Timeout = 30s`.
+- **`storage_ro.go` / `storage_rw.go`** — `github://` → `github.New` (до `fs`/`safblob`); в `ro` — `readOnlyRepo{gh}`.
 
 ### DoH (`pkg/dns`)
 
-`DoH` — DNS over HTTPS (`https://1.1.1.1/dns-query`, TCP/443). Нужен, когда UDP/53 заблокирован (мобильные сети, VPN split).
-- `DialContext` — для `http.Transport`: резолвит host через DoH, затем `net.Dialer.DialContext` по IP.
-- Кэш 5 минут (`map[string]cacheEntry`), fallback на обычный `net.Dialer` при ошибке DoH.
-- `buildQuery` / `parseA` — минимальный DNS-клиент (A-запись, без внешних пакетов).
+`DoH` — DNS over HTTPS (`https://1.1.1.1/dns-query`, TCP/443). Нужен, когда UDP/53 заблокирован.
+- `DialContext` для `http.Transport`, кэш 5 минут, fallback на `net.Dialer`.
+- `buildQuery`/`parseA` — минимальный DNS-клиент (A-запись, zero deps).
 - Подключён в `github.go`: `Transport: &http.Transport{DialContext: dns.NewDoH().DialContext}`.
 
 ## 🧠 MCP (`mcp.go`, JSON-RPC 2.0, stateless `2026-07-28`)
 
-`POST /mcp` — JSON-RPC 2.0; auth как REST (`Authorization: Bearer`); `GET /mcp` → 405; без Bearer → 401.
+`POST /mcp` — JSON-RPC 2.0; auth как REST; `GET /mcp` → 405; без Bearer → 401.
 - **`server/discover`** — `protocolVersion` (`2026-07-28`), `serverInfo` (`goshell`, version), `capabilities.tools`.
-- **`tools/list`** — 13 инструментов (если `ghRepos > 0`): 3 `file_*` + 10 `gh_*`.
+  `capabilities.experimental.goshell` = `Options` — единый источник с `/api/options`.
+- **`tools/list`** — 14 инструментов (если `ghRepos > 0`): 3 `file_*` + 11 `gh_*` (+ `shell_exec` через hook, `rw` only).
 - **`file_*`** — обёртки над `repo` (`file_list`, `file_read`, `file_write`; `idemLog`, `Emit("file")`).
 - **`gh_*`** — обёртки над `github.Repo` (несколько репо: `-gh owner/repo1,owner/repo2`, `repo?` — 1 default, >1 required):
-  `gh_list`, `gh_read`, `gh_write` (requestId? — idempotent);
-  `gh_issue_list`, `gh_issue_create`, `gh_pr_list`, `gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw`.
-- **GitHub API (`pkg/repository/github/api.go`)** — `ListIssues`, `CreateIssue`, `ListPRs`, `CreatePR`, `SearchCode`, `GraphQL`, `Raw`
-  (через `do`/`doBody`: DoH, `GITHUB_TOKEN`, `User-Agent`, timeout, кэш tree).
-- **`shell_exec`** — если `-allow-shell` (`annotations.destructiveHint: true`):
+  `gh_list`, `gh_read`, `gh_write`; `gh_issue_list`, `gh_issue_create`, `gh_pr_list`, `gh_pr_create`, `gh_search_code`, `gh_graphql`, `gh_raw`, `gh_rate`.
+- **`shell_exec`** — через hook (`mcpShellToolsFn`/`mcpShellCallFn`, `nil` в `ro`); при `-allow-shell` + `rw` (`annotations.destructiveHint: true`):
   `{cmd, args?, cwd?, timeout?}` → `{stdout, stderr, exit_code, truncated?, timed_out?}`.
-  Whitelist (`go,git,make,ls,cat,pwd,echo,python3,wta` + `-shell-allow`), deny (`rm`/`rmdir`/`kill`/`dd`/`mkfs`/`chmod`/`chown`/`mount`,
-  `git --force`/`--mirror`/`push --delete`) **до** whitelist; без `sh -c`; `cwd` внутри root; timeout 30s (max 120s).
-- **Stateless** — без сессий/`Mcp-Session-Id`; `_meta` в запросе (protocolVersion, clientCapabilities).
-- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS, port 8357), `test-mcp-github` (`mcp_github`, 27 PASS, port 8358/8359).
+- **Stateless** — без сессий/`Mcp-Session-Id`; `_meta` в запросе.
+- **Тесты:** `test-mcp` (`mcp_uc`, 14 PASS, 8357), `test-mcp-github` (`mcp_github`, 30 PASS, 8358/8359), `test-mcp-shell` (`mcp_shell`, 15 PASS, 8361/8362), `test-options` (`options_uc`, 15 tools, 8363/8364), `test-shell-ro` (`shell_ro_denied`, BUG-021, 8365).
 
-## 🐚 Shell (`shell.go`)
+## 🐚 Shell (`shell.go`, `shellcfg.go`, `mcp_shell.go`)
 
-`shell_exec` — MCP-инструмент (если `-allow-shell`; default `false`).
-- **`shellCfg`** — `Allow`, `AllowSet`, `Timeout` (30s), `MaxOut` (256KB), `Root`.
-- **`defaultShellAllow`** — `go`, `git`, `make`, `ls`, `cat`, `pwd`, `echo`, `python3`, `wta` + `-shell-allow` (доп.).
+`shell_exec` — MCP-инструмент (**только `rw` + `-allow-shell`**; default `false`).
+- **`shellcfg.go`** (без тега) — `shellCfg` (`Allow`, `AllowSet`, `Timeout`, `MaxOut`, `Root`), `defaultShellAllow`, `newShellCfg`.
+- **`shell.go`** (`//go:build rw`) — `shellDenied`, `shellExec`, `truncate`, `shellResult`.
+- **`mcp_shell.go`** (`//go:build rw`) — `init()` → `initMCPShellFn`; `initMCPShell(shCfg)` ставит hooks.
+- **`defaultShellAllow`** — `go`, `git`, `make`, `ls`, `cat`, `pwd`, `echo`, `python3`, `wta` + `-shell-allow`.
 - **`shellDenied`** — `rm`/`rmdir`/`shutdown`/`reboot`/`kill`/`killall`/`pkill`/`dd`/`mkfs`/`chmod`/`chown`/`chroot`/`mount`/`umount`;
-  `git --force`/`-f`/`--mirror`, `git push --delete`/`-d`. Проверяется **до** `AllowSet` (deny важнее whitelist).
-- **`shellExec`** — `exec.CommandContext` (без `sh -c`), `cwd` внутри `root` (`filepath.Rel` → `..` → отказ),
-  timeout (default 30s, max 120s), `stdout`/`stderr` (truncate по `MaxOut`), `exit_code`, `timed_out`.
-- **MCP** — `toolSpec.Annotations` (`destructiveHint: true`); `test-mcp-shell` (15 PASS, port 8361/8362).
+  `git --force`/`-f`/`--mirror`, `git push --delete`/`-d` (deny **до** whitelist).
+- **`shellExec`** — `exec.CommandContext` (без `sh -c`), `cwd` внутри `root`, timeout 30s (max 120s), truncate по `MaxOut`, `exit_code`, `timed_out`.
+- **`-allow-shell` на `ro` → `log.Fatal`** (SRS SHELL-01, **BUG-021**).
 
 ## 🧩 Plugin-идеология (deepsick)
 
-`goshell` — **ядро** (Go server + `Repository` + Java bridge). Расширения — **рядом**, не внутри:
+`goshell` — **ядро** (Go server + `Repository` + Java bridge). Расширения — **рядом**:
 
 | Компонент | Роль | Где |
 |---|---|---|
 | `goshell` | файлы (SAF), shell, APK-сборка | **ядро** |
-| `mtapi` | REST API к Android (батарея, камера, Wi-Fi) | **рядом** (отдельный репо) |
+| `mtapi` | REST API к Android (батарея, камера, Wi-Fi) | **рядом** |
 | `webview-dbg` | DOM, JS, Playwright | **рядом** |
 | `dsh-deepseek` | WebView к DeepSeek | **рядом** |
 
-**Контракт:** `docs/IPC-v1.md` (Go ↔ Java), REST API (Go ↔ клиенты), MCP (`/mcp` — JSON-RPC 2.0, stateless `2026-07-28`, 13 tools + `shell_exec` при `-allow-shell`).
+**Контракт:** `docs/IPC-v1.md`, REST API, MCP (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`, 14 tools + `shell_exec` при `rw` + `-allow-shell`).
 
-**YAML:** только `wta-*.yaml` (описание APK). **Не** вводим `plugins/*.yaml` — это дублирует.
+**YAML:** только `wta-*.yaml`. **Не** вводим `plugins/*.yaml`.
 
-**Build tags:** `rw`, `web` — явно. **Не** runtime registry (простота ядра, #18).
+**Build tags:** `rw`, `web` — явно. **`shell` — не тег** (`rw` + `-allow-shell`). **RO-семантика:** на уровне сборки (`goRO` без `rw`), не runtime (**BUG-007**).
 
-**RO-семантика:** на уровне сборки (`goRO` без `rw`), не runtime (BUG-007).
+## 🧪 Тесты
+
+- **Go unit:** `make test-unit` — 4 tag-комбинации.
+- **REST:** `test-goRO`, `test-goRW`, `test-webRO`, `test-webRW`.
+- **IPC:** `test-ipc` (`probe_java`, `bridge_api`).
+- **Контракт/идемпотентность:** `test-token`, `test-contract`, `test-idem`.
+- **События:** `test-sse`, `test-events`, `test-ws`.
+- **GitHub:** `test-github`, `test-github-write`, `test-github-cache` (+ real).
+- **MCP:** `test-mcp`, `test-mcp-github`, `test-mcp-shell`, `test-options`, `test-shell-ro` (**BUG-021**).
+- **Всего:** `make tests` — 20 целей.
+
+## 📚 Ссылки
+
+- `BUGS.md` — реестр (BUG-007…021 + CFG-02).
+- `docs/IPC-v1.md` — контракт Go ↔ Java.
+- `GOALS.md`, `STEPS.md`, `RESURRECT.md` — в `~/deepsick`.
