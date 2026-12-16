@@ -341,14 +341,14 @@ public class ServerService extends Service {
         return null;
     }
 
-    private void handleList(OutputStream out, Uri tree, String rel) throws IOException {
+    private void handleList(OutputStream out, Uri tree, String rel) throws IOException, IpcException {
         Uri dirUri = docUriForRel(tree, rel);
         String dirId = DocumentsContract.getDocumentId(dirUri);
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, dirId);
         String[] proj = { DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_MIME_TYPE };
         StringBuilder sb = new StringBuilder(); int n = 0;
         try (Cursor c = getContentResolver().query(children, proj, null, null, null)) {
-            if (c == null) { writeErr(out, "not found: " + rel); return; }
+            if (c == null) { writeErr(out, "not found", rel); return; }
             while (c.moveToNext()) {
                 boolean isDir = DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(3));
                 sb.append(c.getString(0)).append('\t').append(c.isNull(1) ? 0 : c.getLong(1)).append('\t').append(c.isNull(2) ? 0 : c.getLong(2) / 1000L).append('\t').append(isDir ? '1' : '0').append('\n');
@@ -360,22 +360,22 @@ public class ServerService extends Service {
         out.flush();
     }
 
-    private void handleAttr(OutputStream out, Uri tree, String rel) throws IOException {
+    private void handleAttr(OutputStream out, Uri tree, String rel) throws IOException, IpcException {
         Uri docUri = docUriForRel(tree, rel);
         String[] proj = { DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_MIME_TYPE };
         try (Cursor c = getContentResolver().query(docUri, proj, null, null, null)) {
-            if (c == null || !c.moveToFirst()) { writeErr(out, "not found: " + rel); return; }
+            if (c == null || !c.moveToFirst()) { writeErr(out, "not found", rel); return; }
             boolean isDir = DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2));
             out.write(("OK " + (c.isNull(0) ? 0 : c.getLong(0)) + " " + (c.isNull(1) ? 0 : c.getLong(1) / 1000L) + " " + (isDir ? '1' : '0') + "\n").getBytes(StandardCharsets.UTF_8));
             out.flush();
         }
     }
 
-    private void handleRead(OutputStream out, Uri tree, String rel, long off, long len) throws IOException {
+    private void handleRead(OutputStream out, Uri tree, String rel, long off, long len) throws IOException, IpcException {
         Uri docUri = docUriForRel(tree, rel);
         byte[] buf = new byte[(int) Math.min(len, 256 * 1024)]; int total = 0;
         try (InputStream in = getContentResolver().openInputStream(docUri)) {
-            if (in == null) { writeErr(out, "not found: " + rel); return; }
+            if (in == null) { writeErr(out, "not found", rel); return; }
             long skipped = 0;
             while (skipped < off) { long s = in.skip(off - skipped); if (s <= 0) break; skipped += s; }
             int want = (int) Math.min(len, buf.length);
@@ -399,12 +399,12 @@ public class ServerService extends Service {
         return all;
     }
 
-    private void handleWrite(OutputStream out, Uri tree, String rel, long len, InputStream body) throws IOException {
+    private void handleWrite(OutputStream out, Uri tree, String rel, long len, InputStream body) throws IOException, IpcException {
         byte[] all = readExact(body, len);
         if (all == null) { writeErr(out, "incomplete", "short body"); return; }
         Uri docUri = docUriForRel(tree, rel);
         try (OutputStream os = getContentResolver().openOutputStream(docUri, "wt")) {
-            if (os == null) { writeErr(out, "cannot open for write: " + rel); return; }
+            if (os == null) { writeErr(out, "cannot open for write", rel); return; }
             os.write(all);
         }
         out.write("OK 0\n".getBytes(StandardCharsets.UTF_8));
