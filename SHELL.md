@@ -65,6 +65,45 @@
 | 5 | **Fail-closed** — если sandbox недоступен → не запускать | Низкий | После #1 |
 | 6 | **Egress proxy** — сеть только через allowlist | Низкий | После #1 |
 
+## 5. Изоляция профилей Android (SberTech, 2026-12-09)
+
+Статья: [«Кто видит ваши приложения в Android»](https://habr.com/ru/companies/sberbank/articles/1114612/) — изоляция пользователей/профилей.
+
+### 5.1. Три барьера (DAC, SELinux, FBE)
+
+- **DAC** — Unix-права (`UID = userId * 100000 + appId`). Приложение профиля A (UID 10247) **не** читает файлы профиля B (UID 1010247) → `EACCES`.
+- **SELinux** — MAC (контекст `untrusted_app`). Работает **поверх** DAC.
+- **FBE** — пофайловое шифрование (AES-256-XTS, CE/DE-ключи). Без ключа — шифротекст.
+
+**Вывод:** `shell` `goshell` — **свой UID** (`u0_aXXX`), **не** `root` → **не** читает чужие профили. **Даже root** — **не** обходит SELinux/FBE, **не** даёт `INTERACT_ACROSS_USERS` (signature-барьер).
+
+### 5.2. Куда ставить `deepsick` (с `shell`)
+
+**Не в Owner.** `deepsick` с `shell` — **недоверенное** приложение. **Рекомендация:** **Secondary User** (свой UID, своё шифрование, соседи не видят) **или** **Private Space** (Android 15+, скрыт, но **profile group**).
+
+| Вариант | Свой userId | Обнаружение | Своё шифрование |
+|---|---|---|---|
+| Secondary User | да | нет | да |
+| Private Space | да (profile) | виден в profile group | да |
+| Work Profile / Shelter | да (profile) | да (managed) | да |
+| Hidden Space (вендоры) | **нет** | — | **нет** |
+
+**Вывод:** **Secondary User** — **максимум** (соседи не видят `deepsick`). **Private Space** — **компромисс**. **Work Profile** — **детектируется** (managed).
+
+### 5.3. Что **не** изолируется (общее)
+
+- **`localhost`** (`127.0.0.1`) — **общий** между профилями. `goshell` слушает `127.0.0.1:8333` → **доступен** из **любого** профиля. **Митигация:** `-token` (уже), **или** `Network permission` (GrapheneOS).
+- **`VPN`** (`tun0`) — **общий** (виден из другого профиля). `goshell` `shellExec` — **не** скрывает VPN.
+- **`ADB`** — видит **все** профили (при включённой отладке). **Митигация:** отключать ADB вне использования.
+
+**Вывод:** `shell` **не** даёт **полной** изоляции — `localhost`/VPN/ADB — **общие**. **Для `deepsick`:** `-token` + Secondary User + отключённый ADB.
+
+### 5.4. `shell` + `Shizuku` (ADB-level)
+
+`Shizuku` (UID 2000) — **видит все профили**, все пакеты, все процессы. **`goshell` `shellExec`** — **обычный UID** (`u0_aXXX`), **не** `Shizuku`. **`Shizuku`** — **расширенный режим** (как `rish`), **P3** (`ROADMAP.md` F?).
+
+**Вывод:** **`shell` в `goshell` — безопаснее `Shizuku`** (UID приложения, **не** ADB). **`Shizuku`** — **потом** (если нужно — **P3**).
+
 ## 4. Ссылки
 
 - `BUG-021` — `shell_exec` на `goRO` обходил RO (A3 compile-time фикс).
