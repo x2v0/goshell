@@ -53,6 +53,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 - `GET /api/events` — **SSE** (`text/event-stream`): `?topic=a,b` (пусто = `*`), `?lastId=N` (replay из ring),
   `?wait=25s` — **long-polling** (200 JSON-массив / 204 по таймауту). `POST` → 405.
 - `GET /api/ws` — **WebSocket** (RFC 6455, stdlib, zero deps): `?topic=&lastId=&read=0`; `GET` только (405); auth как REST.
+- `GET /api/devtools/json` — **webview-dbg**: `Pages(ctx, os.Getpid())` → JSON-список WebView-страниц (abstract socket `@webview_devtools_remote_<pid>`); auth как REST.
 - `GET /api/saf` — planned (не реализовано, 404).
 - Неизвестные `/api/*` → **404** (SRS DAT-06).
 
@@ -118,6 +119,17 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 - **Вывод** — `{stdout, stderr, exit_code, truncated?, timed_out?}`; max-output 256KB (`-shell-max-output`).
 - **MCP:** `annotations.destructiveHint: true`; `test-mcp-shell` (15 PASS, port 8361/8362).
 
+## 🌐 webview-dbg (`x2v0/webview-dbg`, отдельный модуль)
+
+**DOM inspector + JS logs для Android WebView — без adb, без ПК.** Отдельный Go-модуль (LEGO-кубик), импортируется в `goshell`/`mtapi`/любое WebView-приложение.
+- **`Pages(ctx, pid)`** — `GET http://127.0.0.1/json` через abstract socket `@webview_devtools_remote_<pid>` → `[]Page` (`id`, `title`, `url`, `webSocketDebuggerUrl`, `type`).
+- **`NormalizeWS(ws)`** — `ws://localhost/...` → `ws://localhost:9222/...` (Chrome DevTools).
+- **`Handler(pidFn)`** — `/devtools/json`.
+- **`JS()`** — встроенный `js/debug.js` (`//go:embed`): `window.__WEBVIEW_DBG__` — `domTree(maxDepth)`, `inspect(selector)`, `logs()`, `clearLogs()`, `onLog(fn)`, `net()`, `clearNet()`, `eval(code)`; `console.log/warn/error/info/debug` → ring (500); `uncaught`/`unhandledrejection` → ring; `fetch()` → net buffer (100).
+- **В `goshell`:** `import webviewdbg "github.com/x2v0/webview-dbg"`; `mux.HandleFunc("/api/devtools/json", auth(webviewdbg.Handler(os.Getpid)))`.
+- **Ограничения:** только Android/Linux (abstract socket); полный Chrome DevTools UI — через `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`; UI (floating DOM tree, debug overlay) — **потом** (`ROADMAP.md` F4).
+- **Тесты:** `debug_test.go` — `TestNormalizeWS`, `TestJS`, `TestPagesMock` (abstract socket + `/json`), `TestPagesNotFound`, `TestHandler`.
+
 ## 🔐 Безопасность
 
 - `Authorization: Bearer <token>` — **единственный** способ (query `?token=` → 401, SRS API-02).
@@ -154,6 +166,7 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
   `test-github` (10 PASS), `test-github-write` (9 PASS), `test-github-cache` (9 PASS), `test-github-real` (8 PASS), `test-github-write-real` (3 PASS).
 - **MCP** (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`): `server/discover`, `tools/list`, `tools/call` — 22 tools (`file_*` + `gh_*`, `-gh` репозитории) + `shell_exec` (`-allow-shell`); `test-mcp` (14 PASS), `test-mcp-github` (47 PASS, 22 tools), `test-mcp-shell` (15 PASS), `test-options` (23 tools).
 - **Реестр инцидентов**: `BUGS.md` (BUG-010…019 + CFG-02).
+- **webview-dbg** (`x2v0/webview-dbg`): `Pages`/`NormalizeWS`/`Handler`/`JS`; в `goshell` — `/api/devtools/json` (abstract socket).
 
 ## 🧩 Философия
 
