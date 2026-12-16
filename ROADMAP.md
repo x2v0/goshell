@@ -21,7 +21,7 @@
 - **Рабочее дерево:** чистое (A/B закрыты: `928652a`/`05b254c`/`93df173`).
 - **`gh_*`:** 22 tools (`gh_release_*`/`gh_commit_*`/`gh_branch_*`/`gh_file_delete`).
 - **`webview-dbg`:** `github.com/x2v0/webview-dbg` (отдельный модуль); в `goshell` — `/api/devtools/json` (`9b5a7f5`).
-- **`make tests`:** 19/20 (без `test-ws` — завис, P3).
+- **`make tests`:** 20/20 (все зелёные).
 - **5 APK:** `make all` → `verify` OK (`93df173`). `keystore.pem` (PEM; `wta 4.5.0` — только PEM, P3).
 
 ## Этапы
@@ -54,7 +54,7 @@
 | C4 | `js/debug.js` — DOM tree, inspect element, `console.log` → ring | ✅ | `node --check` | C2 |
 | C5 | `README.md`, `Makefile`, `LICENSE` (MIT) | ✅ | — | C4 |
 | C6 | Импорт в `goshell` (`import "github.com/x2v0/webview-dbg"`) | ✅ | `go build` | C5 |
-| C7 | `go vet && go test` + `make tests` | ⏳ | 20/20 | C6 |
+| C7 | `go vet && go test` + `make tests` | ✅ | 20/20 | C6 |
 
 ### P2 — D. `android` кубик (внутри `goshell`)
 
