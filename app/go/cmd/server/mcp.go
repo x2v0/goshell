@@ -54,7 +54,7 @@ type toolContent struct {
 	Text string `json:"text"`
 }
 
-func mcpTools(ghRepos map[string]*github.Repo, shCfg *shellCfg) []toolSpec {
+func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 	tools := []toolSpec{
 		{
 			Name:        "file_list",
@@ -241,27 +241,8 @@ func mcpTools(ghRepos map[string]*github.Repo, shCfg *shellCfg) []toolSpec {
 			},
 		)
 	}
-	if shCfg != nil && shCfg.Allow {
-		cmds := make([]string, 0, len(shCfg.AllowSet))
-		for k := range shCfg.AllowSet {
-			cmds = append(cmds, k)
-		}
-		sort.Strings(cmds)
-		tools = append(tools, toolSpec{
-			Name:        "shell_exec",
-			Description: "Run a whitelisted command (cmd, args?, cwd?, timeout?). No shell interpretation. Allowed: " + strings.Join(cmds, ", "),
-			Annotations: map[string]any{"destructiveHint": true},
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []string{"cmd"},
-				"properties": map[string]any{
-					"cmd":     map[string]any{"type": "string"},
-					"args":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-					"cwd":     map[string]any{"type": "string", "description": "relative to root"},
-					"timeout": map[string]any{"type": "number", "description": "seconds (default 30, max 120)"},
-				},
-			},
-		})
+	if mcpShellToolsFn != nil {
+		tools = append(tools, mcpShellToolsFn(ghRepos)...)
 	}
 	return tools
 }
@@ -276,7 +257,7 @@ func mcpResult(w http.ResponseWriter, id any, result any) {
 	json.NewEncoder(w).Encode(rpcResponse{JSONRPC: "2.0", ID: id, Result: result})
 }
 
-func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg, opts Options) http.HandlerFunc {
+func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, opts Options) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
@@ -307,16 +288,16 @@ func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github
 				},
 			})
 		case "tools/list":
-			mcpResult(w, req.ID, map[string]any{"tools": mcpTools(ghRepos, shCfg)})
+			mcpResult(w, req.ID, map[string]any{"tools": mcpTools(ghRepos)})
 		case "tools/call":
-			mcpToolCall(w, r, repo, bus, ghRepos, shCfg, req)
+			mcpToolCall(w, r, repo, bus, ghRepos, req)
 		default:
 			mcpErr(w, req.ID, -32601, "method not found: "+req.Method)
 		}
 	}
 }
 
-func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg, req rpcRequest) {
+func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, req rpcRequest) {
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -628,32 +609,6 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 			return
 		}
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(rep)}}})
-	case "shell_exec":
-		var a struct {
-			Cmd     string   `json:"cmd"`
-			Args    []string `json:"args"`
-			Cwd     string   `json:"cwd"`
-			Timeout float64  `json:"timeout"`
-		}
-		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Cmd == "" {
-			mcpToolError(w, req.ID, fmt.Errorf("cmd is required"))
-			return
-		}
-		if shCfg == nil {
-			mcpToolError(w, req.ID, fmt.Errorf("shell disabled (use -allow-shell)"))
-			return
-		}
-		var to time.Duration
-		if a.Timeout > 0 {
-			to = time.Duration(a.Timeout * float64(time.Second))
-		}
-		res, err := shellExec(ctx, shCfg, a.Cmd, a.Args, a.Cwd, to)
-		if err != nil {
-			mcpToolError(w, req.ID, err)
-			return
-		}
-		b, _ := json.Marshal(res)
-		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
 	case "gh_rate":
 		var a struct {
 			Repo string `json:"repo"`
@@ -674,6 +629,9 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		b, _ := json.Marshal(out)
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
 	default:
+		if mcpShellCallFn != nil && mcpShellCallFn(ctx, w, req) {
+			return
+		}
 		mcpErr(w, req.ID, -32602, "unknown tool: "+p.Name)
 	}
 }
@@ -720,6 +678,18 @@ func mcpToolError(w http.ResponseWriter, id any, err error) {
 	}
 	mcpResult(w, id, toolCallResult{Content: []toolContent{{Type: "text", Text: msg}}, IsError: true})
 }
+
+// mcpShellToolsFn — hook для shell_exec (устанавливается в mcp_shell.go под //go:build rw).
+// nil в RO-сборке → shell_exec не появляется в tools/list.
+// initMCPShellFn — hook для инициализации shell hooks (устанавливается в mcp_shell.go под //go:build rw).
+// nil в RO-сборке → shell_exec не активируется.
+var initMCPShellFn func(*shellCfg)
+
+var mcpShellToolsFn func(ghRepos map[string]*github.Repo) []toolSpec
+
+// mcpShellCallFn — hook для обработки tools/call с именем shell_exec (rw only).
+// nil в RO → default ветка mcpErr "unknown tool".
+var mcpShellCallFn func(ctx context.Context, w http.ResponseWriter, req rpcRequest) bool
 
 // ensure strings used (for future)
 var _ = strings.TrimSpace

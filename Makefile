@@ -1,5 +1,5 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro
 
 BUILD_DIR := build
 
@@ -123,8 +123,7 @@ clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -f app/android/app/src/main/AndroidManifest.xml
 
 # ---- Tests ----
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write test-github-cache test-mcp test-mcp-github test-mcp-shell test-options  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests only
-test-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write test-github-cache test-mcp test-mcp-github test-mcp-shell test-shell-ro test-options  ## Run all (Go unit + Python integration)tests-web: test-webRO test-webRW  ## Run web tests onlytest-unit:  ## Run Go unit tests (all 4 variants: RO, RW, webRO, webRW)
 	@echo "=== go test (headless RO) ==="
 	@cd app/go && go test -count=1 ./cmd/server/
 	@echo "=== go test (headless RW) ==="
@@ -347,3 +346,6 @@ test-options: $(BUILD_DIR)/server_rw  ## Options: /api/options + server/discover
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@kill `cat $(BUILD_DIR)/server2.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/server2.pid
+
+test-shell-ro: $(BUILD_DIR)/server_ro  ## BUG-021: server_ro -allow-shell -> log.Fatal (shell requires rw)
+	@python3 tests/shell_ro_denied.py 8365 $(TOKEN)

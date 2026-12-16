@@ -37,7 +37,7 @@ func (ringWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, shCfg *shellCfg, opts Options) *http.ServeMux {
+func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, opts Options) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
@@ -223,7 +223,7 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus, g
 		http.NotFound(w, r)
 	}))
 
-	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, shCfg, opts)))
+	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, opts)))
 
 	setupUI(mux, token)
 
@@ -261,6 +261,9 @@ func main() {
 	if *token == "" {
 		log.Fatal("token is required (SRS API-03)")
 	}
+	if *allowShell && mode != "rw" {
+		log.Fatal("shell requires rw build (use goRW/webRW; SRS SHELL-01)")
+	}
 
 	log.SetOutput(io.MultiWriter(os.Stdout, ringWriter{}))
 
@@ -274,9 +277,12 @@ func main() {
 		log.Fatalf("GitHub init failed: %v", err)
 	}
 	shCfg := newShellCfg(*allowShell, *shellAllow, *shellTimeout, *shellMaxOut, *root)
+	if initMCPShellFn != nil {
+		initMCPShellFn(shCfg)
+	}
 	opts := buildOptions(*root, *storageURL, ghRepos, shCfg)
 	bus := NewBus(100)
-	mux := setupMux(repo, *root, *token, bus, ghRepos, shCfg, opts)
+	mux := setupMux(repo, *root, *token, bus, ghRepos, opts)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	log.Printf("listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))

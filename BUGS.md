@@ -293,3 +293,34 @@ Android указывает метод в публичном API с уровня 
 `make tests` — 19/19 целей зелёные (rc=0).
 
 **Статус:** фикс (v0.1.9), GREEN (github_test.go TestRefreshNoDeadlock).
+
+---
+
+## BUG-021: shell_exec на goRO обходит RO-семантику
+
+**Симптом (потенциальный):** `goRO.apk` + `-allow-shell` → `shell_exec` работает
+на read-only сборке; `shellExec` не ходит через `Repository` → обходит `ErrReadOnly`
+(команда `go build`/`git commit`/`wta` пишет на диск, хотя `mode == "ro"`).
+
+**Причина:** `shell.go` без build-тега (компилируется и в `ro`, и в `rw`);
+`mcp.go` добавлял `shell_exec` в `tools/list` при `shCfg.Allow` (runtime-флаг,
+не `rw`); `shellExec` не проверял `mode`. `Makefile:test-mcp-shell` гонял на
+`server_rw` (случайно правильно), `server_ro -allow-shell` не тестировался.
+
+**Тест (в репо, RED):** `tests/shell_ro_denied.py` — на старом коде
+`server_ro -allow-shell` стартует (exit 0) → FAIL. GREEN: `log.Fatal`,
+exit != 0, stderr `shell requires rw`. `Makefile:test-shell-ro`.
+
+**Фикс (A3, compile-time):**
+- `shellcfg.go` (без тега) — `shellCfg`, `newShellCfg`, `defaultShellAllow`.
+- `shell.go` (`//go:build rw`) — `shellExec`, `shellDenied`, `truncate`, `shellResult`.
+- `mcp.go` — убран `shCfg` из сигнатур `mcpTools`/`mcpHandler`/`mcpToolCall`;
+  hooks `mcpShellToolsFn`, `mcpShellCallFn`, `initMCPShellFn` (nil в `ro`).
+- `mcp_shell.go` (`//go:build rw`) — `init()` → `initMCPShellFn = initMCPShell`,
+  `initMCPShell(shCfg)` устанавливает hooks.
+- `main.go` — `-allow-shell` на `ro` → `log.Fatal` (SRS SHELL-01);
+  `if initMCPShellFn != nil { initMCPShellFn(shCfg) }`.
+- `options.go` — `buildOptions`: `opts.Shell` только при `mode == "rw"`.
+- `Makefile` — `test-shell-ro` (20-я цель в `tests:`).
+
+**Статус:** фикс (v0.1.9), GREEN (shell_ro_denied.py + mcp_shell.py 15 PASS).

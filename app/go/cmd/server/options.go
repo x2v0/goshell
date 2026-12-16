@@ -43,7 +43,7 @@ func buildOptions(root, storageURL string, ghRepos map[string]*github.Repo, shCf
 		sort.Strings(repos)
 		opts.GitHub = repos
 	}
-	if shCfg != nil && shCfg.Allow {
+	if mode == "rw" && shCfg != nil && shCfg.Allow {
 		cmds := make([]string, 0, len(shCfg.AllowSet))
 		for k := range shCfg.AllowSet {
 			cmds = append(cmds, k)
