@@ -143,6 +143,27 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus, g
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(opts)
 	}))
+
+	mux.HandleFunc("/andr/", auth(func(w http.ResponseWriter, r *http.Request) {
+		method := strings.TrimPrefix(r.URL.Path, "/andr/")
+		if method == "" {
+			http.NotFound(w, r)
+			return
+		}
+		params := map[string]any{}
+		for k, v := range r.URL.Query() {
+			if len(v) > 0 {
+				params[k] = v[0]
+			}
+		}
+		data, err := api.Call(r.Context(), method, params)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(data)
+	}))
 	mux.HandleFunc("/api/events", auth(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", "GET")

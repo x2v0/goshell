@@ -1,4 +1,4 @@
-//go:build rw && web
+//go:build rw && web && !sick
 
 package main
 

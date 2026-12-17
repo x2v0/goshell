@@ -1,5 +1,5 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android sick
 
 BUILD_DIR := build
 
@@ -46,6 +46,10 @@ $(BUILD_DIR)/server_web_rw: $(GO_SRCS) $(UI_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_web_rw ==="
 	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web" -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
 
+$(BUILD_DIR)/server_sick: $(GO_SRCS) $(UI_SRCS) | $(BUILD_DIR)
+	@echo "=== Building server_sick ==="
+	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web sick" -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
+
 # ---- APK targets (with inline staging) ----
 $(BUILD_DIR)/goRO.apk: $(BUILD_DIR)/base.apk $(BUILD_DIR)/server_ro
 	@echo "=== Building goRO.apk ==="
@@ -70,6 +74,12 @@ $(BUILD_DIR)/webRW.apk: $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/server_web_rw
 	@$(MAKE) --no-print-directory stage-web
 	@cp $(BUILD_DIR)/server_web_rw app/android/app/src/main/jniLibs/arm64-v8a/libgoshell-server.so
 	@wta build -c wta-webRW.yaml -out $@
+
+$(BUILD_DIR)/sick.apk: $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/server_sick
+	@echo "=== Building sick.apk ==="
+	@$(MAKE) --no-print-directory stage-web
+	@cp $(BUILD_DIR)/server_sick app/android/app/src/main/jniLibs/arm64-v8a/libgoshell-server.so
+	@wta build -c wta-sick.yaml -out $@
 
 # ---- Staging (simple, no ifs) ----
 stage-headless:  ## Stage Java sources for headless (goRO/goRW)
@@ -117,6 +127,11 @@ demo-webRW: $(BUILD_DIR)/webRW.apk  ## Install webRW.apk (WebView RW)
 	@echo "=== Installing webRW ==="
 	@termux-open $<
 
+sick: $(BUILD_DIR)/sick.apk  ## Build sick.apk (web + rw + shell allow, for deepsick)
+	@echo "=== sick.apk ready ==="
+	@echo "=== Installing sick ==="
+	@termux-open $<
+
 # ---- Clean ----
 clean:  ## Remove build dir, staged Java, jniLibs, manifest
 	rm -rf $(BUILD_DIR)
@@ -133,3 +148,12 @@ include test-api.mk
 include test-github.mk
 include test-mcp.mk
 include test-misc.mk
+
+test-andr: $(BUILD_DIR)/server_host  ## /andr/* (all 65 endpoints exist, mock)
+	@ps aux | awk '/[b]uild\/server_host/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@sleep 0.3
+	@$(BUILD_DIR)/server_host -port 8367 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@python3 tests/andr_endpoints.py 8367 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid

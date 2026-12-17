@@ -16,6 +16,9 @@ type shellCfg struct {
 var defaultShellAllow = []string{"go", "git", "make", "ls", "cat", "pwd", "echo", "python3", "wta"}
 
 func newShellCfg(allow bool, allowList string, timeout time.Duration, maxOut int, root string) *shellCfg {
+	if variant == "sick" {
+		allow = true
+	}
 	c := &shellCfg{
 		Allow:   allow,
 		Timeout: timeout,
