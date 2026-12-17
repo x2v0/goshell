@@ -23,6 +23,7 @@
 - **`webview-dbg`:** `github.com/x2v0/webview-dbg` (отдельный модуль); в `goshell` — `/api/devtools/json` (`9b5a7f5`).
 - **`make tests`:** 20/20 (все зелёные).
 - **5 APK:** `make all` → `verify` OK (`93df173`). `keystore.pem` (PEM; `wta 4.5.0` — только PEM, P3).
+- **6 APK (sick):** `make sick` → `build/sick.apk` (web + rw + shell allow, package `com.x2v0.goshell.sick`, для `deepsick`).
 - **`android-api` (план D):** `dev.mtapi` (Java, из `mtapi`), `pkg/android-api/` (Go), `Process` + JSON-RPC (`JavaBridge`), MCP `android`+`android_methods`, REST `/api/andr/<method>`.
 
 ## Этапы
