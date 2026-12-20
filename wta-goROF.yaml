@@ -4,7 +4,7 @@ app:
   versionCode: 3
   versionName: "0.1.8"
 template:
-  apk: "build/base.apk"
+  apk: "build/goRO.apk"
 type: custom
 custom:
   sources:

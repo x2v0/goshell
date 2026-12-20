@@ -12,7 +12,6 @@ package main
 
 import (
 	"bufio"
-	_ "embed"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -27,32 +26,6 @@ type infoResponse struct {
 	App     string `json:"app"`
 	Version string `json:"version"`
 	Mode    string `json:"mode"`
-}
-
-//go:embed ui/index.html
-var indexHTML []byte
-
-//go:embed ui/app.js
-var appJS []byte
-
-//go:embed ui/style.css
-var styleCSS []byte
-
-type uiFile struct {
-	data []byte
-	ct   string
-}
-
-func uiFileByName(name string) (uiFile, bool) {
-	switch name {
-	case "index.html":
-		return uiFile{indexHTML, "text/html; charset=utf-8"}, true
-	case "app.js":
-		return uiFile{appJS, "application/javascript; charset=utf-8"}, true
-	case "style.css":
-		return uiFile{styleCSS, "text/css; charset=utf-8"}, true
-	}
-	return uiFile{}, false
 }
 
 func main() {
@@ -113,21 +86,6 @@ func handleConn(conn net.Conn, root string) {
 	}
 
 	switch path {
-	case "/":
-		f, ok := uiFileByName("index.html")
-		if !ok {
-			writeHTTP(conn, 404, "Not Found", []byte(`{"error":"not found"}`))
-			return
-		}
-		writeHTTP(conn, 200, "OK", f.data, f.ct)
-	case "/ui/app.js", "/ui/style.css", "/ui/index.html":
-		name := strings.TrimPrefix(path, "/ui/")
-		f, ok := uiFileByName(name)
-		if !ok {
-			writeHTTP(conn, 404, "Not Found", []byte(`{"error":"not found"}`))
-			return
-		}
-		writeHTTP(conn, 200, "OK", f.data, f.ct)
 	case "/api/hello":
 		writeJSON(conn, map[string]string{"hello": "goshell-min"})
 	case "/api/info":
