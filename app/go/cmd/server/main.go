@@ -41,7 +41,7 @@ func (ringWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, opts Options, api *androidapi.API) *http.ServeMux {
+func setupMux(repo repository.Repository, root string, token string, bus *Bus, ghRepos map[string]*github.Repo, opts Options, api *androidapi.API, dev bool, uiDir string) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
@@ -252,7 +252,7 @@ func setupMux(repo repository.Repository, root string, token string, bus *Bus, g
 
 	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, opts, api)))
 
-	setupUI(mux, token)
+	setupUI(mux, token, dev, uiDir)
 
 	return mux
 }
@@ -284,6 +284,8 @@ func main() {
 	shellAllow := flag.String("shell-allow", "", "extra allowed commands (comma-separated)")
 	shellTimeout := flag.Duration("shell-timeout", 30*time.Second, "shell_exec default timeout")
 	shellMaxOut := flag.Int("shell-max-output", 262144, "shell_exec max stdout/stderr bytes")
+	devFlag := flag.Bool("dev", false, "dev mode: serve UI from disk (hot reload)")
+	uiDir := flag.String("ui-dir", "app/go/cmd/server/ui", "UI dir for -dev mode")
 	flag.Parse()
 	if *token == "" {
 		log.Fatal("token is required (SRS API-03)")
@@ -311,7 +313,7 @@ func main() {
 	api := androidapi.New()
 	api.Start(context.Background())
 	bus := NewBus(100)
-	mux := setupMux(repo, *root, *token, bus, ghRepos, opts, api)
+	mux := setupMux(repo, *root, *token, bus, ghRepos, opts, api, *devFlag, *uiDir)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	log.Printf("listening on %s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))

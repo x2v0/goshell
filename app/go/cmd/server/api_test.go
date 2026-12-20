@@ -18,7 +18,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatalf("setupStorage: %v", err)
 	}
-	mux := setupMux(repo, dir, testToken, NewBus(100), nil, Options{}, nil)
+	mux := setupMux(repo, dir, testToken, NewBus(100), nil, Options{}, nil, false, "")
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv

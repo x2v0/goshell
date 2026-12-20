@@ -1,6 +1,6 @@
 TOKEN ?= secret123
 .PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android sick
-
+ dev dev-apk
 BUILD_DIR := build
 
 # ---- help ----
@@ -61,7 +61,7 @@ $(BUILD_DIR)/goRW.apk: $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/server_rw
 	@cp $(BUILD_DIR)/server_rw app/android/app/src/main/jniLibs/arm64-v8a/libgoshell-server.so
 	@wta build -c wta-goRW.yaml -out $@
 
-$(BUILD_DIR)/goROF.apk: $(BUILD_DIR)/base.apk $(BUILD_DIR)/server_roF
+$(BUILD_DIR)/goROF.apk: $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/server_roF
 	@echo "=== Building goROF.apk ==="
 	@$(MAKE) --no-print-directory stage-headless
 	@cp $(BUILD_DIR)/server_roF app/android/app/src/main/jniLibs/arm64-v8a/libgoshell-server.so
@@ -161,3 +161,13 @@ test-andr: $(BUILD_DIR)/server_host  ## /andr/* (all 65 endpoints exist, mock)
 	@python3 tests/andr_endpoints.py 8367 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
+
+# ---- Dev (hot reload) ----
+dev:  ## Dev: run server_web_rw (-dev, host) for hot reload
+	@echo "=== dev: server_web_rw -dev (host) ==="
+	@cd app/go && go build -tags "rw web" -o ../../$(BUILD_DIR)/server_dev ./cmd/server
+	@$(BUILD_DIR)/server_dev -dev -ui-dir app/go/cmd/server/ui -port 8333 -token $(TOKEN) -root content
+
+dev-apk: $(BUILD_DIR)/webRW.apk  ## Build+install webRW.apk for dev (uses local UI via -dev)
+	@echo "=== dev-apk: webRW.apk ==="
+	@termux-open $<

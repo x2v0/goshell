@@ -152,3 +152,16 @@ if (btnSave) {
 loadFiles();
 loadLogs();
 setInterval(loadLogs, 3000);
+
+// Dev mode: hot reload on /api/dev-version change
+if (window.GOSHELL_DEV) {
+    let lastVer = null;
+    setInterval(async () => {
+        try {
+            const r = await fetch('/api/dev-version');
+            const v = await r.text();
+            if (lastVer === null) { lastVer = v; return; }
+            if (v !== lastVer) { location.reload(); }
+        } catch (e) {}
+    }, 1500);
+}
