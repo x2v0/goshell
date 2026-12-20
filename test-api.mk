@@ -9,10 +9,10 @@ test-ipc:  ## Run IPC v1 RED tests (probe_java + bridge_api, BUG-010..013)
 test-token:  ## BUG-015: пустой token -> отказ старта (SRS API-03)
 	@python3 tests/token_required.py
 
-test-contract: $(BUILD_DIR)/server_ro  ## API contract (BUG-016: 405/404/options)
-	@ps aux | awk '/[b]uild\/server_ro/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+test-contract: $(BUILD_DIR)/server_roF  ## API contract (BUG-016: 405/404/options)
+	@ps aux | awk '/[b]uild\/server_roF/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
 	@sleep 0.3
-	@$(BUILD_DIR)/server_ro -port 8338 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_roF -port 8338 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
 	@python3 tests/api_contract.py 8338 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
@@ -85,6 +85,6 @@ test-options: $(BUILD_DIR)/server_rw  ## Options: /api/options + server/discover
 	@kill `cat $(BUILD_DIR)/server2.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid $(BUILD_DIR)/server2.pid
 
-test-shell-ro: $(BUILD_DIR)/server_ro  ## BUG-021: server_ro -allow-shell -> log.Fatal (shell requires rw)
+test-shell-ro: $(BUILD_DIR)/server_roF  ## BUG-021: server_roF -allow-shell -> log.Fatal (shell requires rw)
 	@python3 tests/shell_ro_denied.py 8365 $(TOKEN)
 
