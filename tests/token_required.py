@@ -12,9 +12,9 @@ import tempfile
 import subprocess, socket, time, sys
 
 ROOT = Path.cwd()
-SERVER = ROOT / "build" / "server_ro"
+SERVER = ROOT / "build" / "server_roF"
 if not SERVER.is_file():
-    print(f"FAIL: {SERVER} не найден — сначала `make build/server_ro`")
+    print(f"FAIL: {SERVER} не найден — сначала `make build/server_roF`")
     sys.exit(1)
 
 with socket.socket() as s:
