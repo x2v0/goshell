@@ -1,17 +1,11 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify demo-goRO demo-goRW demo-webRO demo-webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android sick
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android sick
 
 BUILD_DIR := build
 
 # ---- help ----
 help:  ## Show this help
-	@echo "Usage: make <target>"
-	@echo ""
-	@echo "Targets:"
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-	  awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
-	@echo ""
-	@echo "Build dir: $(BUILD_DIR)"
+	@python3 scripts/help.py
 
 all: $(BUILD_DIR)/base.apk $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/goRW.apk $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/webRW.apk  ## Build all 5 APKs
 
@@ -121,19 +115,19 @@ verify:  ## Verify 5 APKs: versionCode=3, versionName=0.1.8, 4 unique jniLibs sh
 release: clean all verify inspect  ## Clean, build 5 APK, verify, inspect
 	@echo "✅ release: 5 APK built + verified + inspected"
 
-demo-goRO: $(BUILD_DIR)/goRO.apk  ## Install goRO.apk (headless RO)
+goRO: $(BUILD_DIR)/goRO.apk  ## Install goRO.apk (headless RO)
 	@echo "=== Installing goRO ==="
 	@termux-open $<
 
-demo-goRW: $(BUILD_DIR)/goRW.apk  ## Install goRW.apk (headless RW)
+goRW: $(BUILD_DIR)/goRW.apk  ## Install goRW.apk (headless RW)
 	@echo "=== Installing goRW ==="
 	@termux-open $<
 
-demo-webRO: $(BUILD_DIR)/webRO.apk  ## Install webRO.apk (WebView RO)
+webRO: $(BUILD_DIR)/webRO.apk  ## Install webRO.apk (WebView RO)
 	@echo "=== Installing webRO ==="
 	@termux-open $<
 
-demo-webRW: $(BUILD_DIR)/webRW.apk  ## Install webRW.apk (WebView RW)
+webRW: $(BUILD_DIR)/webRW.apk  ## Install webRW.apk (WebView RW)
 	@echo "=== Installing webRW ==="
 	@termux-open $<
 
