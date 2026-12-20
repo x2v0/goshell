@@ -1,6 +1,5 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android sick
- dev dev-apk
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android sick bindings dev dev-apk
 BUILD_DIR := build
 
 # ---- help ----
@@ -94,7 +93,10 @@ stage-headless:  ## Stage Java sources for headless (goRO/goRW)
 	@cp android/MainActivity.headless.java app/android/app/src/main/java/com/x2v0/goshell/MainActivity.java
 	@cp android/AndroidManifest.headless.xml app/android/app/src/main/AndroidManifest.xml
 
-stage-web:  ## Stage Java sources for web (webRO/webRW)
+bindings:  ## Generate JS/TS bindings from Go code (scripts/gen_bindings.py)
+	@python3 scripts/gen_bindings.py
+
+stage-web: bindings  ## Stage Java sources for web (webRO/webRW)
 	@rm -rf app/android/app/src/main/java/com/x2v0/goshell
 	@mkdir -p app/android/app/src/main/java/com/x2v0/goshell app/android/app/src/main/jniLibs/arm64-v8a app/android/app/src/main/java/dev/mtapi
 	@cp android/BaseMainActivity.java android/ServerService.java android/ServerLauncher.java android/ImportHelper.java app/android/app/src/main/java/com/x2v0/goshell/
