@@ -2,6 +2,7 @@
 build/
 dist/
 app/go/server
+app/go/server-min
 *.so
 
 # Generated Android files (created by Makefile)
