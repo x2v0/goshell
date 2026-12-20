@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>goshell-min</title>
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+<header>
+  <div class="logo">goshell<span class="min">·min</span></div>
+  <div class="status"><div class="dot"></div> Online</div>
+</header>
+<main>
+  <div class="card">
+    <h2>Endpoints</h2>
+    <button class="btn" onclick="run('/api/hello')">GET /api/hello</button>
+    <button class="btn" onclick="run('/api/info')">GET /api/info</button>
+    <button class="btn" onclick="run('/api/options')">GET /api/options</button>
+    <button class="btn" onclick="run('/api/files')">GET /api/files</button>
+    <pre id="out" class="terminal">// Click any endpoint</pre>
+  </div>
+</main>
+<script src="/ui/app.js"></script>
+</body>
+</html>

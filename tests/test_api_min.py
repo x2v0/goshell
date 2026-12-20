@@ -39,4 +39,10 @@ assert b.strip().startswith("["), f"bad files: {b}"
 check("RO: POST /api/files -> 405", f"{BASE}/api/files", method="POST",
       data={"path": "should_not_exist.md", "content": "hi", "requestId": "api-min-ro-1"},
       expected=405)
+b = check("GET / (UI)", f"{BASE}/")
+assert "<!DOCTYPE html>" in b, f"bad /: {b[:100]}"
+b = check("GET /ui/app.js", f"{BASE}/ui/app.js")
+assert "function run" in b or "fetch" in b, f"bad app.js: {b[:100]}"
+b = check("GET /ui/style.css", f"{BASE}/ui/style.css")
+assert ":root" in b or "body" in b, f"bad style.css: {b[:100]}"
 print("=== ALL MIN TESTS PASSED ===")
