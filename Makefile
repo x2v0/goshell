@@ -32,6 +32,10 @@ $(BUILD_DIR)/base.apk: $(BASE_SRCS) wta-base.yaml | $(BUILD_DIR)
 # ---- Go binaries ----
 $(BUILD_DIR)/server_ro: $(GO_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_ro ==="
+	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server-min
+
+$(BUILD_DIR)/server_roF: $(GO_SRCS) | $(BUILD_DIR)
+	@echo "=== Building server_roF ==="
 	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
 
 $(BUILD_DIR)/server_rw: $(GO_SRCS) | $(BUILD_DIR)
@@ -62,6 +66,12 @@ $(BUILD_DIR)/goRW.apk: $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/server_rw
 	@$(MAKE) --no-print-directory stage-headless
 	@cp $(BUILD_DIR)/server_rw app/android/app/src/main/jniLibs/arm64-v8a/libgoshell-server.so
 	@wta build -c wta-goRW.yaml -out $@
+
+$(BUILD_DIR)/goROF.apk: $(BUILD_DIR)/base.apk $(BUILD_DIR)/server_roF
+	@echo "=== Building goROF.apk ==="
+	@$(MAKE) --no-print-directory stage-headless
+	@cp $(BUILD_DIR)/server_roF app/android/app/src/main/jniLibs/arm64-v8a/libgoshell-server.so
+	@wta build -c wta-goROF.yaml -out $@
 
 $(BUILD_DIR)/webRO.apk: $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/server_web_ro
 	@echo "=== Building webRO.apk ==="
