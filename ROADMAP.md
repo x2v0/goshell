@@ -76,6 +76,19 @@
 3. **Волна 3 (🔴🐢 / P2):** W-9 → W-10 → W-11 → W-12 → W-13.
 
 
+### P2 — Идеи из Flutter (W-14…W-19)
+
+| # | Шаг | Откуда | Сложность | Скорость | Статус | Критерий |
+|---|---|---|---|---|---|---|
+| W-14 | Reactive store + подписки на `Bus` (замена ручных `setInterval(loadLogs, 3000)`; `subscribe(fn)` → обновление DOM по SSE/WS) | Flutter `StreamBuilder`/`ValueNotifier` | 🟢 | ⚡ | ⏳ | `app.js` обновляется по событиям, а не по таймеру |
+| W-15 | Golden tests (Playwright `toHaveScreenshot`) — визуальные регрессии UI | Flutter golden tests | 🟢 | ⚡ | ⏳ | `make test-ui` включает скриншот-сравнение |
+| W-16 | DevTools-расширение: timeline (события `Bus` с TS), memory (Go heap), network (fetch в `webview-dbg`) | Flutter DevTools | 🟡 | ⏱ | ⏳ | `/debug` показывает timeline/memory/network |
+| W-17 | State-preserving hot reload (`sessionStorage` + soft reload; `make dev` vs `make dev-restart`) | Flutter Hot Reload | 🟢 | ⚡ | ⏳ | состояние UI сохраняется при `make dev` |
+| W-18 | Split APK по ABI (`abis:` в `wta-*.yaml`, `--split-per-abi`) | Flutter `--split-per-abi` | 🟡 | ⏱ | ⏳ | отдельные APK arm64/x86_64 |
+| W-19 | Error boundary + crash reporting (`window.onerror` → `Bus.Emit("ui.error")` → `/api/logs`/`/debug`) | Flutter `FlutterError.onError` | 🟢 | ⚡ | ⏳ | ошибки UI видны в `/debug` |
+
+**Волна 2.5 (🟢⚡/🟡⏱):** W-14 → W-15 → W-19 → W-17 → W-16 → W-18.
+
 ### P0 — A. Закрыть `gh_*` (начатое, «висящее»)
 
 | # | Шаг | Статус | Критерий готовности | Зависит |
