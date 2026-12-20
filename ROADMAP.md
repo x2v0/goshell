@@ -28,6 +28,54 @@
 
 ## Этапы
 
+## План: Wails-max + mtapi tests (2026-12-20)
+
+> Цель: взять всё лучшее у Wails v3 (MCP, typed events, Android-фичи) + прикрутить `mtapi` tests (Playwright/jsdom/eslint/acorn), используя 1:1 mock UI.
+
+### Легенда
+- **P0** — блокер / самое ценное.
+- **P1** — важно.
+- **P2** — потом.
+- **Сложность:** 🟢 низкая, 🟡 средняя, 🔴 высокая.
+- **Скорость:** ⚡ <30 мин, ⏱ 1–2 ч, 🐢 >2 ч.
+
+### P0 — быстрые и ценные
+
+| # | Шаг | Откуда | Сложность | Скорость | Статус | Критерий |
+|---|---|---|---|---|---|---|
+| M-1 | Mock-бэкенд для `ui/` (`mock.js` / `?mock=1`: перехват `fetch('/api/*')`, `/mcp`, `/andr/*`) | `mtapi/demo/` | 🟢 | ⚡ | ⏳ | UI открывается в браузере/Playwright без Go-сервера |
+| M-2 | Playwright-тесты UI (`tests/e2e/`: вкладки, `runApi`, `loadFiles`, `loadLogs`, `btn-test-auth`, `btn-save`, `bindings.js`) | `mtapi/tests/` | 🟢 | ⚡ | ⏳ | `make test-ui` зелёный |
+| M-3 | JS-линтеры/структурные тесты (`jsdom`, `eslint`, `acorn`, `node --check` для `app.js`/`bindings.js`) | `mtapi/tests/` | 🟢 | ⚡ | ⏳ | `make test-ui` + lint PASS |
+| W-1 | MCP `emit_event` / `wait_for_event` (через `Bus`) | Wails `examples/mcp` | 🟢 | ⚡ | ⏳ | `/mcp` tools/list содержит оба; тест `mcp_events.py` |
+| W-2 | Typed Events: реестр `RegisterEventType` + `events.d.ts` в `gen_bindings.py` | Wails `pkg/events` | 🟢 | ⚡ | ⏳ | `events.d.ts` генерируется, `make bindings` ок |
+| W-3 | `make doctor` (`scripts/doctor.py`: go, wta, termux-open, base.apk, keystore.pem, adb/rish, место) | Wails `doctor` | 🟢 | ⚡ | ⏳ | exit 0 при полном наборе |
+
+### P1 — важные, средние
+
+| # | Шаг | Откуда | Сложность | Скорость | Статус | Критерий |
+|---|---|---|---|---|---|---|
+| W-4 | MCP UI-инструменты (`ui_dom_html`, `ui_dom_query`, `ui_js_eval`, `ui_click`, `ui_type`, `ui_screenshot_dom`, `ui_call_bound`) поверх `webview-dbg`/Playwright | Wails MCP (16 tools) | 🟡 | ⏱ | ⏳ | тест `mcp_ui.py` |
+| W-5 | `events.Android.*` → `events.Common.*` (battery, network, theme, screen-lock, low-memory) через `JavaBridge` → `Bus.Emit` | Wails `ANDROID.md` | 🟡 | ⏱ | ⏳ | тест `events_android.py` |
+| W-6 | Сверка `android-api` с Wails `Android.*`: Torch, BiometricAuthenticate, TTS, SecureSet/Get, Notify, Haptics, Brightness, Orientation, StatusBar, KeepAwake, Share, OpenURL, Keyboard insets, Screen protect | Wails `ANDROID.md` | 🟡 | ⏱ | ⏳ | `andr_endpoints.py`/`mcp_android.py` PASS |
+| W-7 | `shouldInterceptRequest` / in-process UI (UI из памяти Go, без localhost для `/ui/*`) | Wails `ANDROID.md` | 🟡 | ⏱ | ⏳ | тест `webRO`/`webRW` |
+| W-8 | GitHub Pages demo (`x2v0.github.io/goshell/demo/`) на mock-бэкенде | `mtapi/demo/` | 🟢 | ⚡ | ⏳ | демо открывается |
+
+### P2 — потом
+
+| # | Шаг | Откуда | Сложность | Скорость | Статус | Критерий |
+|---|---|---|---|---|---|---|
+| W-9 | Auto-updater (MCP `update_check`/`update_download` через GitHub Releases + UI-кнопка) | Wails `pkg/updater` | 🔴 | 🐢 | ⏳ | самообновление APK |
+| W-10 | Profiles в одном YAML (генератор `wta-*.yaml` из `goshell.yaml`) | Wails `profiles` | 🟡 | ⏱ | ⏳ | один YAML |
+| W-11 | File associations (`intent-filter` text/plain, application/json) | Wails | 🟡 | ⏱ | ⏳ | «Открыть с помощью goshell» |
+| W-12 | `AGENTS.md` в `goshell` (инструкция для LLM-агентов) | Wails `AGENTS.md`/`CLAUDE.md` | 🟢 | ⚡ | ⏳ | файл есть |
+| W-13 | `application.Mobile`-обёртка (Android/iOS/desktop) | Wails `ANDROID.md` | 🔴 | 🐢 | ⏳ | не приоритет (iOS не нужен) |
+
+### Волны выполнения
+1. **Волна 1 (🟢⚡):** M-1 → M-2 → M-3 → W-1 → W-2 → W-3.
+2. **Волна 2 (🟡⏱):** W-4 → W-5 → W-6 → W-7 → W-8.
+3. **Волна 3 (🔴🐢 / P2):** W-9 → W-10 → W-11 → W-12 → W-13.
+
+
 ### P0 — A. Закрыть `gh_*` (начатое, «висящее»)
 
 | # | Шаг | Статус | Критерий готовности | Зависит |
