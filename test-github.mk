@@ -1,18 +1,18 @@
 # test-github.mk — тесты github (вынесено из Makefile)
 
-test-github: $(BUILD_DIR)/server_ro  ## GitHub Repository (mock API, GITHUB_TOKEN env)
-	@ps aux | awk '/[b]uild\/server_ro/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+test-github: $(BUILD_DIR)/server_roF  ## GitHub Repository (mock API, GITHUB_TOKEN env)
+	@ps aux | awk '/[b]uild\/server_roF/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
 	@sleep 0.3
-	@GITHUB_API_BASE=http://127.0.0.1:8343 GITHUB_TOKEN=test $(BUILD_DIR)/server_ro -port 8344 -token $(TOKEN) -storage-url github://owner/repo?branch=main > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@GITHUB_API_BASE=http://127.0.0.1:8343 GITHUB_TOKEN=test $(BUILD_DIR)/server_roF -port 8344 -token $(TOKEN) -storage-url github://owner/repo?branch=main > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
 	@python3 tests/github_repo.py 8343 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
 
-test-github-real: $(BUILD_DIR)/server_ro  ## GitHub: реальный x2v0/goshell (сеть, GITHUB_TOKEN опц.)
-	@ps aux | awk '/[b]uild\/server_ro/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+test-github-real: $(BUILD_DIR)/server_roF  ## GitHub: реальный x2v0/goshell (сеть, GITHUB_TOKEN опц.)
+	@ps aux | awk '/[b]uild\/server_roF/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
 	@sleep 0.3
-	@$(BUILD_DIR)/server_ro -port 8346 -token $(TOKEN) -storage-url github://x2v0/goshell?branch=main > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_roF -port 8346 -token $(TOKEN) -storage-url github://x2v0/goshell?branch=main > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
 	@python3 tests/github_goshell.py 8346 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
