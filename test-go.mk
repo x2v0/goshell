@@ -1,12 +1,12 @@
 # test-go.mk — тесты go (вынесено из Makefile)
 
-test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (RO: POST -> 405)
-	@echo "=== Testing goRO ==="
+test-goRO: $(BUILD_DIR)/server_ro  ## Test goRO (server-min-raw: no auth, RO)
+	@echo "=== Testing goRO (min-raw) ==="
 	@ps aux | awk '/[b]uild\/server_ro/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
 	@sleep 0.3
-	@$(BUILD_DIR)/server_ro -port 8334 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@$(BUILD_DIR)/server_ro -addr 127.0.0.1:8334 > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
 	@sleep 1
-	@EXPECT_RO=1 python3 tests/test_api.py 8334 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@python3 tests/test_api_min.py 8334 || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
 
