@@ -32,7 +32,7 @@ $(BUILD_DIR)/base.apk: $(BASE_SRCS) wta-base.yaml | $(BUILD_DIR)
 # ---- Go binaries ----
 $(BUILD_DIR)/server_ro: $(GO_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_ro ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server-min
+	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server-min-raw
 
 $(BUILD_DIR)/server_roF: $(GO_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_roF ==="
