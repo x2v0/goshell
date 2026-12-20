@@ -29,6 +29,20 @@
 | `webRO.apk` | `ro` | `web` | `!rw && web` |
 | `webRW.apk` | `rw` | `web` | `rw && web` |
 
+
+## 🧼 goRO (clean) vs goROF (full)
+
+Две сборки `goRO`:
+
+| APK | Пакет | Go-сервер | Что внутри | Для кого |
+|---|---|---|---|---|
+| `goRO` | `com.x2v0.goshell.ro` | `cmd/server-min` | `/api/hello`, `/api/info`, `/api/options`, `/api/files` (RO). Только stdlib + `net/http`. Без `mcp`, `github`, `android-api`, `webview-dbg`, `events`, `ws`. | **Шаблон для внешних APK** (напр. `nsvca-go`) |
+| `goROF` | `com.x2v0.goshell.rof` | `cmd/server` | Всё, что в `goRO`, + `mcp` (`gh_*`, `file_*`, `android`, `shell_exec`), `github`, `android-api`, `webview-dbg`, `events` (SSE), `ws` (WebSocket). | Наш полный headless RO |
+
+**Зачем:** внешнему пользователю не нужны `mcp`/`github`/`android-api`/`events`/`ws` — ему нужен минимальный Go-сервер, который можно взять за основу и адаптировать. `goRO` (clean) — это он. `goROF` — наш полный, для `deepsick`/внутренних задач.
+
+**`cmd/server-min`:** читаемый, с комментариями, без внешних пакетов (только stdlib). `/api/files` — read-only (`GET`, `dir?`), без `storage_ro.go`/`github`. `Makefile`: `server_ro` → `cmd/server-min`, `server_roF` → `cmd/server`; `wta-goRO.yaml` (clean), `wta-goROF.yaml` (full).
+
 ## 🧩 Кубики (build tags)
 
 | Кубик | Build tag | Требует | Что включает | APK |
@@ -180,6 +194,8 @@
 - **Тесты:** `debug_test.go` — `TestNormalizeWS`, `TestJS`, `TestPagesMock` (abstract socket + `/json`), `TestPagesNotFound`, `TestHandler`.
 
 ## 🤖 android-api (`pkg/android-api/`, `Process` + JSON-RPC, `dev.mtapi`)
+
+**Минимальные permissions:** в манифесте — только `INTERNET` + `FOREGROUND_SERVICE`. Остальные (CAMERA, RECORD_AUDIO, READ_SMS, READ_CONTACTS, …) — runtime, запрашиваются **по запросу** при вызове (`AndroidPermissions.java`, 18+ dangerous). Файлы — SAF через Unix-сокет, без `READ_EXTERNAL_STORAGE`/`MANAGE_EXTERNAL_STORAGE`.
 
 **Android API (60+ методов: battery, wifi, sms, camera, sensors, apps, logcat, ...) — из `mtapi` в `goshell`.** Отдельный кубик (LEGO), **`Process` + JSON-RPC** (`JavaBridge`, из `mtapi`).
 - **Java** (`goshell/android/`, пакет `dev.mtapi` — из `mtapi`): `AndroidAPI` (интерфейс, 60+ методов), `AndroidApiImpl` (реализация), `JavaBridge` (JNI-мост), `MainActivity` (`requestAllPermissions`, 18+ dangerous).

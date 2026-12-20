@@ -1,18 +1,36 @@
 # goshell
 
+**Что умеет (фичи смартфона) — с минимальными permissions:**
+
+- **android-api (60+ методов):** battery, wifi, sms_list, camera_photo, sensors, apps, logcat, … — через `Process` + JSON-RPC (`JavaBridge`, пакет `dev.mtapi`).
+- **REST `/api/andr/<method>`** — те же 60+ методов по HTTP.
+- **MCP `android` + `android_methods`** — те же методы для LLM (DeepSeek).
+- **webview-dbg** — DOM/JS/логи WebView (abstract socket, без adb/ПК).
+- **shell_exec** (`rw` + `-allow-shell`) — whitelist-команды, без `sh -c`, cwd внутри root.
+- **GitHub** (`gh_*`, 22 инструмента) + **DoH** (без VPN).
+- **MCP `/mcp`** — JSON-RPC 2.0 (stateless 2026-07-28).
+- **SSE/WS** — `/api/events`, `/api/ws` (три представления одного `Bus`).
+
+**Минимальные permissions:** в манифесте — **только** `INTERNET` + `FOREGROUND_SERVICE`. Остальные (камера, микрофон, SMS, контакты, …) — **runtime**, запрашиваются **по запросу** при вызове (`AndroidPermissions.java`, 18+ dangerous). Файлы — через **SAF (Unix-сокет)** — **без** `READ_EXTERNAL_STORAGE`/`MANAGE_EXTERNAL_STORAGE`.
+
+
 **Универсальный Android-бэкенд на Go.** Собирается в **5 разных APK из одного кода** (архитектура «Матрешка»).
 
 ## 🏗 Уровни сборки
 
-| APK | Что | `rw` | `web` |
-|---|---|---|---|
-| `base` | Пустой скелет (минимальные разрешения) | — | — |
-| `goRO` | Headless Go-сервер, **Read-Only** | ❌ | ❌ |
-| `goRW` | Headless + SAF Write | ✅ | ❌ |
-| `webRO` | WebView UI + RO | ❌ | ✅ |
-| `webRW` | WebView UI + SAF Write | ✅ | ✅ |
+| APK | Пакет | Что | `rw` | `web` | Фичи смартфона |
+|---|---|---|---|---|---|
+| `base` | `com.x2v0.goshell.base` | Пустой скелет (минимальные разрешения) | — | — | — |
+| `goRO` | `com.x2v0.goshell.ro` | Headless Go-сервер, **clean** (шаблон: `/api/hello`, `/api/info`, `/api/options`, `/api/files` RO) | ❌ | ❌ | — (шаблон) |
+| `goROF` | `com.x2v0.goshell.rof` | Headless Go-сервер, **full** | ❌ | ❌ | **android-api 60+**, mcp, github, webview-dbg, events, ws |
+| `goRW` | `com.x2v0.goshell.rw` | Headless + SAF Write | ✅ | ❌ | **android-api 60+**, mcp, github, webview-dbg, events, ws, shell |
+| `webRO` | `com.x2v0.goshell.webr` | WebView UI + RO | ❌ | ✅ | **android-api 60+**, mcp, github, webview-dbg, events, ws |
+| `webRW` | `com.x2v0.goshell.webrw` | WebView UI + SAF Write | ✅ | ✅ | **android-api 60+**, mcp, github, webview-dbg, events, ws, shell |
+| `sick` | `com.x2v0.goshell.sick` | webRW + shell allow (для deepsick) | ✅ | ✅ | **android-api 60+**, mcp, github, webview-dbg, events, ws, shell |
 
-Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time константы, `/api/options` их отдаёт.
+Build tags: `rw` (SAF), `web` (embed UI), `sick` (shell allow). `variant`/`mode` — compile-time константы, `/api/options` их отдаёт.
+
+**`goRO` (clean) vs `goROF` (full):** `goRO` — минимальный (`cmd/server-min`, только stdlib + `net/http`), шаблон для внешних APK (напр. `nsvca-go`). `goROF` — полный (`cmd/server`), с `mcp`/`github`/`android-api`/`webview-dbg`/`events`/`ws`. Подробнее — в `ARCHITECTURE.md`.
 
 ## 🚀 Сборка
 
@@ -129,6 +147,20 @@ Build tags: `rw` (SAF), `web` (embed UI). `variant`/`mode` — compile-time ко
 - **В `goshell`:** `import webviewdbg "github.com/x2v0/webview-dbg"`; `mux.HandleFunc("/api/devtools/json", auth(webviewdbg.Handler(os.Getpid)))`.
 - **Ограничения:** только Android/Linux (abstract socket); полный Chrome DevTools UI — через `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`; UI (floating DOM tree, debug overlay) — **потом** (`ROADMAP.md` F4).
 - **Тесты:** `debug_test.go` — `TestNormalizeWS`, `TestJS`, `TestPagesMock` (abstract socket + `/json`), `TestPagesNotFound`, `TestHandler`.
+
+## 🔐 Разрешения (permissions)
+
+**В манифесте — только `INTERNET` + `FOREGROUND_SERVICE`.** Это минимум, необходимый для работы локального HTTP-сервера и foreground-сервиса.
+
+**Остальные — runtime, по запросу:**
+
+- `CAMERA`, `RECORD_AUDIO`, `ACCESS_FINE_LOCATION`, `READ_SMS`, `SEND_SMS`, `READ_CONTACTS`, `CALL_PHONE`, … — запрашиваются **при вызове** соответствующего метода (`AndroidPermissions.java`, 18+ dangerous), **не** при старте.
+- Если метод не вызывался — разрешение **не** запрашивается.
+- Отказ — **не** блокирует остальные функции (остаётся статистика устройства/диагностика).
+
+**Файлы — SAF через Unix-сокет** (`@app-saf`) — **без** `READ_EXTERNAL_STORAGE`/`MANAGE_EXTERNAL_STORAGE`. Пользователь сам выбирает папку (`ACTION_OPEN_DOCUMENT`), приложение получает доступ к ней.
+
+**Почему так:** Android 6+ (runtime permissions) + Android 10+ (scoped storage) требуют запрашивать доступ **в момент использования**. `goshell` следует этому: минимум в манифесте, остальное — по факту вызова. Это **не** «нет доступа к фичам» — это **«доступ по запросу»**.
 
 ## 🔐 Безопасность
 
