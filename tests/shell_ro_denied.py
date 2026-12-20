@@ -7,7 +7,7 @@
 """
 import subprocess, sys, time, urllib.request, json
 
-BIN = "build/server_ro"
+BIN = "build/server_roF"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8365
 TOKEN = sys.argv[2] if len(sys.argv) > 2 else "secret123"
 
