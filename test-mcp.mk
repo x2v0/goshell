@@ -58,3 +58,13 @@ test-mcp-events: $(BUILD_DIR)/server_host  ## MCP events: emit_event + wait_for_
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
 
+
+test-mcp-ui: $(BUILD_DIR)/server_host  ## MCP ui_*: 6 UI tools (webview-dbg CDP; port 8369)
+	@ps aux | awk '/[b]uild\/server_host/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@sleep 0.3
+	@$(BUILD_DIR)/server_host -port 8369 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@python3 tests/mcp_ui.py 8369 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid
+

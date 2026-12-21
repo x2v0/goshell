@@ -1,5 +1,5 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android test-mcp-events test-bindings-events test-doctor doctor sick bindings dev dev-apk
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android test-mcp-events test-mcp-ui test-bindings-events test-doctor doctor sick bindings dev dev-apk
 BUILD_DIR := build
 
 # ---- help ----

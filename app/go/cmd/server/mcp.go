@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/x2v0/goshell/app/go/pkg/repository"
 	"github.com/x2v0/goshell/app/go/pkg/repository/github"
 	"github.com/x2v0/goshell/app/go/pkg/android-api"
+	webviewdbg "github.com/x2v0/webview-dbg"
 )
 
 const mcpProtocolVersion = "2026-07-28"
@@ -378,6 +380,76 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 					"topic":   map[string]any{"type": "string", "description": "topic (default: *, wildcard)"},
 					"lastId":  map[string]any{"type": "integer", "description": "replay from ring after this ID"},
 					"timeout": map[string]any{"type": "string", "description": "e.g. 5s (default), max 30s"},
+				},
+			},
+		},
+		toolSpec{
+			Name:        "ui_dom_html",
+			Description: "Get WebView DOM HTML (document.documentElement.outerHTML) via webview-dbg CDP. Requires WebView on device.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"timeout": map[string]any{"type": "string", "description": "e.g. 5s (default), max 30s"},
+				},
+			},
+		},
+		toolSpec{
+			Name:        "ui_dom_query",
+			Description: "Query WebView DOM: querySelectorAll(selector) -> JSON array of outerHTML.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"selector"},
+				"properties": map[string]any{
+					"selector": map[string]any{"type": "string"},
+					"timeout":  map[string]any{"type": "string"},
+				},
+			},
+		},
+		toolSpec{
+			Name:        "ui_js_eval",
+			Description: "Evaluate JS expression in WebView (returns value as string/JSON).",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"code"},
+				"properties": map[string]any{
+					"code":    map[string]any{"type": "string"},
+					"timeout": map[string]any{"type": "string"},
+				},
+			},
+		},
+		toolSpec{
+			Name:        "ui_click",
+			Description: "Click element (selector) in WebView.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"selector"},
+				"properties": map[string]any{
+					"selector": map[string]any{"type": "string"},
+					"timeout":  map[string]any{"type": "string"},
+				},
+			},
+		},
+		toolSpec{
+			Name:        "ui_type",
+			Description: "Set element (selector).value = text + dispatch input event in WebView.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"selector", "text"},
+				"properties": map[string]any{
+					"selector": map[string]any{"type": "string"},
+					"text":     map[string]any{"type": "string"},
+					"timeout":  map[string]any{"type": "string"},
+				},
+			},
+		},
+		toolSpec{
+			Name:        "ui_screenshot_dom",
+			Description: "Get WebView DOM tree (JSON) via window.__WEBVIEW_DBG__.domTree(depth).",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"depth":   map[string]any{"type": "integer", "description": "default 3"},
+					"timeout": map[string]any{"type": "string"},
 				},
 			},
 		},
@@ -1018,6 +1090,133 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		}
 		b, _ := json.Marshal(map[string]any{"events": events, "timed_out": timedOut})
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "ui_dom_html":
+		tout, err := uiTimeout(p.Arguments)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		ctx2, cancel := context.WithTimeout(ctx, tout)
+		defer cancel()
+		out, err := webviewdbg.HTML(ctx2, os.Getpid())
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: out}}})
+	case "ui_dom_query":
+		var a struct {
+			Selector string `json:"selector"`
+			Timeout  string `json:"timeout"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Selector == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("selector is required"))
+			return
+		}
+		tout, err := uiTimeout(p.Arguments)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		ctx2, cancel := context.WithTimeout(ctx, tout)
+		defer cancel()
+		out, err := webviewdbg.Query(ctx2, os.Getpid(), a.Selector)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: out}}})
+	case "ui_js_eval":
+		var a struct {
+			Code    string `json:"code"`
+			Timeout string `json:"timeout"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Code == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("code is required"))
+			return
+		}
+		tout, err := uiTimeout(p.Arguments)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		ctx2, cancel := context.WithTimeout(ctx, tout)
+		defer cancel()
+		out, err := webviewdbg.Eval(ctx2, os.Getpid(), a.Code)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: out}}})
+	case "ui_click":
+		var a struct {
+			Selector string `json:"selector"`
+			Timeout  string `json:"timeout"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Selector == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("selector is required"))
+			return
+		}
+		tout, err := uiTimeout(p.Arguments)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		ctx2, cancel := context.WithTimeout(ctx, tout)
+		defer cancel()
+		out, err := webviewdbg.Click(ctx2, os.Getpid(), a.Selector)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: out}}})
+	case "ui_type":
+		var a struct {
+			Selector string `json:"selector"`
+			Text     string `json:"text"`
+			Timeout  string `json:"timeout"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Selector == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("selector is required"))
+			return
+		}
+		tout, err := uiTimeout(p.Arguments)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		ctx2, cancel := context.WithTimeout(ctx, tout)
+		defer cancel()
+		out, err := webviewdbg.Type(ctx2, os.Getpid(), a.Selector, a.Text)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: out}}})
+	case "ui_screenshot_dom":
+		var a struct {
+			Depth   int    `json:"depth"`
+			Timeout string `json:"timeout"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		if a.Depth <= 0 {
+			a.Depth = 3
+		}
+		tout, err := uiTimeout(p.Arguments)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		ctx2, cancel := context.WithTimeout(ctx, tout)
+		defer cancel()
+		out, err := webviewdbg.DomTree(ctx2, os.Getpid(), a.Depth)
+		if err != nil {
+			mcpToolError(w, req.ID, err)
+			return
+		}
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: out}}})
 	default:
 		if mcpShellCallFn != nil && mcpShellCallFn(ctx, w, req) {
 			return
@@ -1084,3 +1283,24 @@ var mcpShellCallFn func(ctx context.Context, w http.ResponseWriter, req rpcReque
 // ensure strings used (for future)
 var _ = strings.TrimSpace
 var _ = context.Background
+
+// uiTimeout — parse optional "timeout" string from args (default 5s, max 30s).
+func uiTimeout(args json.RawMessage) (time.Duration, error) {
+	var a struct {
+		Timeout string `json:"timeout"`
+	}
+	if len(args) > 0 {
+		_ = json.Unmarshal(args, &a)
+	}
+	if a.Timeout == "" {
+		return 5 * time.Second, nil
+	}
+	d, err := time.ParseDuration(a.Timeout)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("invalid timeout: %s", a.Timeout)
+	}
+	if d > 30*time.Second {
+		d = 30 * time.Second
+	}
+	return d, nil
+}
