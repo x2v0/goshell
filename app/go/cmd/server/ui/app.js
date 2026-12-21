@@ -132,14 +132,6 @@ if (btnSave) {
                 out.style.color = 'var(--success)';
                 out.textContent = "✅ Saved successfully to: " + path + "\nSize: " + content.length + " bytes";
                 loadFiles();
-// W-14: reactive file list updates via SSE (Bus event topic=file)
-if (window.EventSource) {
-  try {
-    const esFiles = new EventSource('/api/events?topic=file');
-    esFiles.addEventListener('file', () => { loadFiles(); });
-    esFiles.addEventListener('error', () => { /* reconnect by browser */ });
-  } catch (e) { /* no EventSource */ }
-}
                 sessionStorage.removeItem('edit-content'); // Очищаем только после успеха
                 editContent.value = '';
             } else {
@@ -159,8 +151,17 @@ if (window.EventSource) {
 // Init
 loadFiles();
 loadLogs();
+
+// W-14: reactive file list updates via SSE (Bus event topic=file)
+if (window.EventSource) {
+  try {
+    const esFiles = new EventSource('/api/events?topic=file');
+    esFiles.addEventListener('file', () => { loadFiles(); });
+    esFiles.addEventListener('error', () => { /* reconnect by browser */ });
+  } catch (e) { /* no EventSource */ }
+}
 // W-14: reactive log updates via SSE (Bus event topic=log)
-// Replaces setInterval(loadLogs, 3000) — no polling.
+// Replaces polling — no setInterval.
 if (window.EventSource) {
   try {
     const esLogs = new EventSource('/api/events?topic=log');
