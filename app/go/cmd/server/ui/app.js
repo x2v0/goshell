@@ -132,6 +132,14 @@ if (btnSave) {
                 out.style.color = 'var(--success)';
                 out.textContent = "✅ Saved successfully to: " + path + "\nSize: " + content.length + " bytes";
                 loadFiles();
+// W-14: reactive file list updates via SSE (Bus event topic=file)
+if (window.EventSource) {
+  try {
+    const esFiles = new EventSource('/api/events?topic=file');
+    esFiles.addEventListener('file', () => { loadFiles(); });
+    esFiles.addEventListener('error', () => { /* reconnect by browser */ });
+  } catch (e) { /* no EventSource */ }
+}
                 sessionStorage.removeItem('edit-content'); // Очищаем только после успеха
                 editContent.value = '';
             } else {
@@ -151,7 +159,25 @@ if (btnSave) {
 // Init
 loadFiles();
 loadLogs();
-setInterval(loadLogs, 3000);
+// W-14: reactive log updates via SSE (Bus event topic=log)
+// Replaces setInterval(loadLogs, 3000) — no polling.
+if (window.EventSource) {
+  try {
+    const esLogs = new EventSource('/api/events?topic=log');
+    esLogs.addEventListener('log', (e) => {
+      try {
+        const ev = JSON.parse(e.data);
+        const out = document.getElementById('logs-output');
+        if (out && ev && ev.data) {
+          const line = (ev.data.line !== undefined) ? ev.data.line : JSON.stringify(ev.data);
+          out.textContent += (out.textContent ? '\n' : '') + line;
+          out.scrollTop = out.scrollHeight;
+        }
+      } catch (err) { /* ignore */ }
+    });
+    esLogs.addEventListener('error', () => { /* reconnect by browser */ });
+  } catch (e) { /* no EventSource */ }
+}
 
 // Dev mode: hot reload on /api/dev-version change
 if (window.GOSHELL_DEV) {
