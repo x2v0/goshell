@@ -38,7 +38,7 @@ expect("android" in names and "android_methods" in names, "tools/list: android +
 # 2. android_methods -> 65
 r = tool("android_methods", {}, 2)
 methods = json.loads(r["content"][0]["text"])
-expect(len(methods) == 65, "android_methods: 65 (%d)" % len(methods))
+expect(len(methods) == 71, "android_methods: 71 (%d)" % len(methods))
 expect("batteryStatus" in methods, "android_methods: batteryStatus")
 
 # 3. android batteryStatus (mock) -> 77

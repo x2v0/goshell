@@ -85,4 +85,9 @@ public interface AndroidAPI {
     // Patch 46: install APK via system installer
     String installApk(String path) throws Exception;
 
+    // W-6: Wails Android.* gaps
+    String biometrics() throws Exception;
+    String secureStorage(String key, String value) throws Exception;
+    String openURL(String url) throws Exception;
+
 }

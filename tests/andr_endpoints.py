@@ -22,7 +22,7 @@ METHODS = [
     "netDns", "netFetch", "calendarEvents", "alarmNext", "filesSave",
     "audioPlay", "audioPlayStop", "ttsVoices", "ttsStop",
     "clipboardWatchStart", "clipboardWatchStop", "locationWatchStart",
-    "locationWatchStop", "installApk",
+    "locationWatchStop", "theme", "screenLock", "lowMemory", "biometrics", "secureStorage", "openURL", "installApk",
 ]
 
 def call(method):
