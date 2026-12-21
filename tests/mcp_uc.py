@@ -52,7 +52,7 @@ expect(resp["result"]["serverInfo"]["name"] == "goshell", "serverInfo.name = gos
 # 2. tools/list
 code, resp = rpc("tools/list", req_id=2)
 names = [t["name"] for t in resp["result"]["tools"]]
-expect(names == ["file_list", "file_read", "file_write", "android", "android_methods", "emit_event", "wait_for_event"], "tools/list: %r" % (names,))
+expect(names == ["file_list", "file_read", "file_write", "android", "android_methods", "emit_event", "wait_for_event", "ui_dom_html", "ui_dom_query", "ui_js_eval", "ui_click", "ui_type", "ui_screenshot_dom"], "tools/list: %r" % (names,))
 
 # 3. file_list
 r = tool("file_list", {}, 3)
