@@ -77,7 +77,7 @@
 | W-11 | File associations (`intent-filter` text/plain, application/json) | Wails | 🟡 | ⏱ | ⏳ | «Открыть с помощью goshell» |
 | W-12 | `AGENTS.md` в `goshell` | Wails `AGENTS.md` | 🟢 | ⚡ | ⏳ | файл есть |
 | W-13 | `application.Mobile`-обёртка (Android/iOS/desktop) | Wails `ANDROID.md` | 🔴 | 🐢 | ⏳ | не приоритет |
-| W-14 | Reactive store + подписки на `Bus` (замена `setInterval`) | Flutter `StreamBuilder` | 🟢 | ⚡ | ⏳ | `app.js` обновляется по событиям |
+| W-14 | Reactive store + подписки на `Bus` (замена `setInterval`) | Flutter `StreamBuilder` | 🟢 | ⚡ | ✅ | `app.js` обновляется по событиям |
 | W-15 | Golden tests (Playwright `toHaveScreenshot`) | Flutter golden tests | 🟢 | ⚡ | ⏳ | `make test-ui` включает скриншот-сравнение |
 | W-16 | DevTools-расширение: timeline/memory/network | Flutter DevTools | 🟡 | ⏱ | ⏳ | `/debug` показывает timeline/memory/network |
 | W-17 | State-preserving hot reload (`sessionStorage` + soft reload; `make dev` vs `make dev-restart`) | Flutter Hot Reload | 🟢 | ⚡ | ⏳ | состояние UI сохраняется при `make dev` |
