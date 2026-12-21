@@ -66,7 +66,7 @@
 | W-5 | `events.Android.*` → `events.Common.*` (battery, network, theme, screen-lock, low-memory) | Wails `ANDROID.md` | 🟡 | ⏱ | ✅ | тест `events_android.py` |
 | W-6 | Сверка `android-api` с Wails `Android.*` (Torch, Biometrics, TTS, SecureStorage, Notify, Haptics, Brightness, Orientation, StatusBar, KeepAwake, Share, OpenURL, Keyboard insets, Screen protect) | Wails `ANDROID.md` | 🟡 | ⏱ | ✅ | `andr_endpoints.py`/`mcp_android.py` PASS |
 | W-7 | `shouldInterceptRequest` / in-process UI | Wails `ANDROID.md` | 🟡 | ⏱ | ⛔ | тест `webRO`/`webRW` | | — cancelled: goshell — HTTP-сервер (Go — отдельный процесс); in-process — Wails-архитектура (gobind/JNI), не применима; UI-инструменты — W-4 (webview-dbg CDP)
-| W-8 | GitHub Pages demo (`x2v0.github.io/goshell/demo/`) на mock-бэкенде | `mtapi/demo/` | 🟢 | ⚡ | ⏳ | демо открывается |
+| W-8 | GitHub Pages demo (`x2v0.github.io/goshell/demo/`) на mock-бэкенде | `mtapi/demo/` | 🟢 | ⚡ | ✅ | демо открывается |
 
 ### P2 — потом
 
