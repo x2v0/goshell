@@ -56,7 +56,7 @@
 | M-3 | JS-линтеры/структурные тесты (`jsdom`, `eslint`, `acorn`, `node --check`) | `mtapi/tests/` | 🟢 | ⚡ | ⛔ | `make test-ui` + lint PASS | — cancelled: acorn/eslint — external, не в продукте
 | W-1 | MCP `emit_event` / `wait_for_event` (через `Bus`) | Wails `examples/mcp` | 🟢 | ⚡ | ✅ | `/mcp` tools/list содержит оба; тест `mcp_events.py` |
 | W-2 | Typed Events: реестр `RegisterEventType` + `events.d.ts` в `gen_bindings.py` | Wails `pkg/events` | 🟢 | ⚡ | ✅ | `events.d.ts` генерируется, `make bindings` ок |
-| W-3 | `make doctor` (`scripts/doctor.py`) | Wails `doctor` | 🟢 | ⚡ | ⏳ | exit 0 при полном наборе |
+| W-3 | `make doctor` (`scripts/doctor.py`) | Wails `doctor` | 🟢 | ⚡ | ✅ | exit 0 при полном наборе |
 
 ### P1 — Wails-max (Волна 2)
 
