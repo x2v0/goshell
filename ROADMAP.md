@@ -29,14 +29,30 @@
   - Bindings: `scripts/gen_bindings.py` → `ui/bindings.js` + `bindings.d.ts` (REST, MCP, android).
   - `goROF` наследует `goRO.apk`; `goRO` без UI (убран `embed`).
 
+## Приоритет: Wails-подход (jsdom/node) vs Playwright
+
+**Playwright на Termux/Android — НЕ работает.** `npx playwright --version` → `Error: Unsupported platform: android`.
+Значит M-2 (Playwright) и W-4/W-15 (Playwright) — **на Termux недоступны**.
+
+**Wails-подход (работает на Termux):**
+- `jsdom` (npm) + `node --test` — DOM без браузера (вкладки, `runApi`, `loadFiles`, `btn-test-auth`, `btn-save`).
+- `node --check` — синтаксис JS (работает, `v26.13.1`).
+- `acorn` (npm) — парсинг JS.
+- `eslint` (npm) — линтер.
+- `mock.js` — UI без Go-сервера (уже есть, M-1 ✅).
+
+**Приоритет:** M-2/M-3 — **jsdom + `node --test`** (Wails-подход), **не** Playwright.
+**Playwright** — на ПК/CI (если будет), **не** на Termux.
+**W-4/W-15** (Playwright) — пересмотреть: **`webview-dbg`** (на устройстве) или **jsdom**.
+
 ## Этапы
 
 ### P0 — Wails-max + mtapi tests (Волна 1)
 
 | # | Шаг | Откуда | Сложность | Скорость | Статус | Критерий |
 |---|---|---|---|---|---|---|
-| M-1 | Mock-бэкенд для `ui/` (`mock.js` / `?mock=1`: перехват `fetch('/api/*')`, `/mcp`, `/andr/*`) | `mtapi/demo/` | 🟢 | ⚡ | ⏳ | UI открывается в браузере/Playwright без Go-сервера |
-| M-2 | Playwright-тесты UI (`tests/e2e/`: вкладки, `runApi`, `loadFiles`, `loadLogs`, `btn-test-auth`, `btn-save`, `bindings.js`) | `mtapi/tests/` | 🟢 | ⚡ | ⏳ | `make test-ui` зелёный |
+| M-1 | Mock-бэкенд для `ui/` (`mock.js` / `?mock=1`: перехват `fetch('/api/*')`, `/mcp`, `/andr/*`) | `mtapi/demo/` | 🟢 | ⚡ | ✅ | UI открывается без Go-сервера (`mock.js`, 97 строк) |
+| M-2 | **Wails-подход:** `jsdom` + `node --test` для UI (`tests/e2e/ui.test.js`: вкладки, `runApi`, `loadFiles`, `loadLogs`, `btn-test-auth`, `btn-save`, `bindings.js`) — **НЕ Playwright** (`Unsupported platform: android`) | `mtapi/tests/` + Wails | 🟢 | ⚡ | ⏳ | `make test-ui` (node --test) зелёный |
 | M-3 | JS-линтеры/структурные тесты (`jsdom`, `eslint`, `acorn`, `node --check`) | `mtapi/tests/` | 🟢 | ⚡ | ⏳ | `make test-ui` + lint PASS |
 | W-1 | MCP `emit_event` / `wait_for_event` (через `Bus`) | Wails `examples/mcp` | 🟢 | ⚡ | ⏳ | `/mcp` tools/list содержит оба; тест `mcp_events.py` |
 | W-2 | Typed Events: реестр `RegisterEventType` + `events.d.ts` в `gen_bindings.py` | Wails `pkg/events` | 🟢 | ⚡ | ⏳ | `events.d.ts` генерируется, `make bindings` ок |
@@ -109,3 +125,4 @@
 - `webview-dbg` JS — `/devtools/json` + JS-инъекция (`console.log` → ring), **не** `/api/logs`. **Да.**
 - `webview-dbg` — **самое ценное: DOM inspector**. UI — потом. **Да.**
 - `android-api` — **Java-пакет `dev.mtapi`** (из `mtapi`, как есть), **Go `pkg/android-api/`**, **`Process` + JSON-RPC** (`JavaBridge`, из `mtapi`), **MCP `android` + `android_methods`** (1 tool + method, 60+ методов), **REST `/api/andr/<method>`**. **Да.**
+- **Playwright на Termux** — `Unsupported platform: android`. **Замена:** `jsdom` + `node --test` (Wails-подход). Playwright — ПК/CI. **Да.**
