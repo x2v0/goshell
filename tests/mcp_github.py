@@ -148,7 +148,7 @@ start_mock()
 # 1. tools/list -> 6
 code, resp = rpc("tools/list", req_id=1)
 names = [t["name"] for t in resp["result"]["tools"]]
-expect(len(names) == 24, "tools/list: 24 инструмента (%r)" % (names,))
+expect(len(names) == 26, "tools/list: 26 инструментов (%r)" % (names,))
 expect("gh_list" in names and "gh_read" in names and "gh_write" in names,
        "tools/list: gh_* (list/read/write) есть")
 

@@ -61,7 +61,7 @@ if "storage" in exp:
 # 3. tools/list -> 23 (3 file_* + 19 gh_* + shell_exec)
 code, resp = rpc(RPC, "tools/list", req_id=2)
 names = [t["name"] for t in resp["result"]["tools"]]
-expect(len(names) == 25, "tools/list: 25 инструмента (%r)" % (names,))
+expect(len(names) == 27, "tools/list: 27 инструментов (%r)" % (names,))
 expect("shell_exec" in names and "gh_list" in names, "tools/list: shell_exec + gh_*")
 
 # 4. без -gh/-allow-shell: /api/options без github/shell, tools/list = 3
@@ -71,6 +71,6 @@ expect("github" not in opts2, "no-base: github отсутствует")
 expect("shell" not in opts2, "no-base: shell отсутствует")
 code, resp = rpc(NO_RPC, "tools/list", req_id=3)
 names2 = [t["name"] for t in resp["result"]["tools"]]
-expect(names2 == ["file_list", "file_read", "file_write", "android", "android_methods"], "no-base tools/list: 5 (%r)" % (names2,))
+expect(names2 == ["file_list", "file_read", "file_write", "android", "android_methods", "emit_event", "wait_for_event"], "no-base tools/list: 5 (%r)" % (names2,))
 
 print("=== OPTIONS_UC: ALL PASSED ===")

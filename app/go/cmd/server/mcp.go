@@ -357,6 +357,30 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 			Description: "List available Android API methods (65).",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
+		toolSpec{
+			Name:        "emit_event",
+			Description: "Emit an event to the Bus (topic, data?).",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"topic"},
+				"properties": map[string]any{
+					"topic": map[string]any{"type": "string"},
+					"data":  map[string]any{"description": "any JSON value"},
+				},
+			},
+		},
+		toolSpec{
+			Name:        "wait_for_event",
+			Description: "Wait for events on a topic (topic?, lastId?, timeout?). Returns {events: [...], timed_out: bool}.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"topic":   map[string]any{"type": "string", "description": "topic (default: *, wildcard)"},
+					"lastId":  map[string]any{"type": "integer", "description": "replay from ring after this ID"},
+					"timeout": map[string]any{"type": "string", "description": "e.g. 5s (default), max 30s"},
+				},
+			},
+		},
 	)
 	if mcpShellToolsFn != nil {
 		tools = append(tools, mcpShellToolsFn(ghRepos)...)
@@ -928,6 +952,71 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(data)}}})
 	case "android_methods":
 		b, _ := json.Marshal(androidapi.Methods())
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "emit_event":
+		var a struct {
+			Topic string `json:"topic"`
+			Data  any    `json:"data"`
+		}
+		if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Topic == "" {
+			mcpToolError(w, req.ID, fmt.Errorf("topic is required"))
+			return
+		}
+		ev := bus.Emit(a.Topic, a.Data)
+		b, _ := json.Marshal(ev)
+		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
+	case "wait_for_event":
+		var a struct {
+			Topic   string `json:"topic"`
+			LastID  int64  `json:"lastId"`
+			Timeout string `json:"timeout"`
+		}
+		if len(p.Arguments) > 0 {
+			_ = json.Unmarshal(p.Arguments, &a)
+		}
+		if a.Topic == "" {
+			a.Topic = "*"
+		}
+		timeout := 5 * time.Second
+		if a.Timeout != "" {
+			d, err := time.ParseDuration(a.Timeout)
+			if err != nil || d <= 0 {
+				mcpToolError(w, req.ID, fmt.Errorf("invalid timeout: %s", a.Timeout))
+				return
+			}
+			if d > 30*time.Second {
+				d = 30 * time.Second
+			}
+			timeout = d
+		}
+		ch, unsub := bus.Subscribe([]string{a.Topic}, a.LastID)
+		defer unsub()
+		wctx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		events := []Event{}
+		timedOut := false
+	loop:
+		for {
+			select {
+			case e := <-ch:
+				events = append(events, e)
+				for {
+					select {
+					case e := <-ch:
+						events = append(events, e)
+						if len(events) >= 100 {
+							break loop
+						}
+					default:
+						break loop
+					}
+				}
+			case <-wctx.Done():
+				timedOut = true
+				break loop
+			}
+		}
+		b, _ := json.Marshal(map[string]any{"events": events, "timed_out": timedOut})
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
 	default:
 		if mcpShellCallFn != nil && mcpShellCallFn(ctx, w, req) {
