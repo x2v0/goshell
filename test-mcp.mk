@@ -49,3 +49,12 @@ test-mcp-android: $(BUILD_DIR)/server_host  ## MCP android: android + android_me
 	@python3 tests/mcp_android.py 8366 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
 	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
 	@rm -f $(BUILD_DIR)/server.pid
+test-mcp-events: $(BUILD_DIR)/server_host  ## MCP events: emit_event + wait_for_event (Bus, port 8368)
+	@ps aux | awk '/[b]uild\/server_host/ {print $$2}' | xargs -r kill -9 2>/dev/null || true
+	@sleep 0.3
+	@$(BUILD_DIR)/server_host -port 8368 -token $(TOKEN) > /dev/null 2>&1 & echo $$! > $(BUILD_DIR)/server.pid
+	@sleep 1
+	@python3 tests/mcp_events.py 8368 $(TOKEN) || (kill `cat $(BUILD_DIR)/server.pid` && exit 1)
+	@kill `cat $(BUILD_DIR)/server.pid` 2>/dev/null || true
+	@rm -f $(BUILD_DIR)/server.pid
+

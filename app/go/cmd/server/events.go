@@ -29,7 +29,7 @@ func NewBus(ringMax int) *Bus {
 	}
 }
 
-func (b *Bus) Emit(topic string, data any) {
+func (b *Bus) Emit(topic string, data any) Event {
 	b.mu.Lock()
 	b.nextID++
 	e := Event{ID: b.nextID, Topic: topic, TS: nowUnix(), Data: data}
@@ -53,6 +53,7 @@ func (b *Bus) Emit(topic string, data any) {
 		default:
 		}
 	}
+	return e
 }
 
 func (b *Bus) Subscribe(topics []string, lastID int64) (<-chan Event, func()) {
