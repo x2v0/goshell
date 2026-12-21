@@ -42,6 +42,11 @@ EVENT_TYPES = [
     ("build",    "BuildEvent",    "{ status: string; apk?: string }", "build result"),
     ("repo",     "RepoEvent",     "{ url: string; branch?: string }", "repo change"),
     ("ui.error", "UIErrorEvent",  "{ message: string; stack?: string }", "UI error boundary"),
+    ("android.battery",     "AndroidBatteryEvent",     "{ percentage: number; charging: boolean }", "android battery status"),
+    ("android.network",     "AndroidNetworkEvent",     "{ ssid?: string; rssi?: number }",           "android network"),
+    ("android.theme",       "AndroidThemeEvent",       "{ theme: string }",                          "android theme"),
+    ("android.screen-lock", "AndroidScreenLockEvent",  "{ locked: boolean }",                        "android screen lock"),
+    ("android.low-memory",  "AndroidLowMemoryEvent",   "{ low: boolean }",                           "android low memory"),
 ]
 
 def gen_js():

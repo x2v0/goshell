@@ -4,7 +4,7 @@ import "testing"
 
 func TestEventTypes(t *testing.T) {
 	ets := EventTypes()
-	if len(ets) < 5 {
+	if len(ets) < 10 {
 		t.Fatalf("EventTypes: want >=5, got %d (%v)", len(ets), ets)
 	}
 	want := map[string]string{
@@ -13,6 +13,11 @@ func TestEventTypes(t *testing.T) {
 		"build":    "BuildEvent",
 		"repo":     "RepoEvent",
 		"ui.error": "UIErrorEvent",
+		"android.battery":      "AndroidBatteryEvent",
+		"android.network":      "AndroidNetworkEvent",
+		"android.theme":        "AndroidThemeEvent",
+		"android.screen-lock":  "AndroidScreenLockEvent",
+		"android.low-memory":   "AndroidLowMemoryEvent",
 	}
 	for topic, dataType := range want {
 		found := false

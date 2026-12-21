@@ -286,6 +286,8 @@ func main() {
 	shellMaxOut := flag.Int("shell-max-output", 262144, "shell_exec max stdout/stderr bytes")
 	devFlag := flag.Bool("dev", false, "dev mode: serve UI from disk (hot reload)")
 	uiDir := flag.String("ui-dir", "app/go/cmd/server/ui", "UI dir for -dev mode")
+	pollEvents := flag.Bool("poll-events", false, "poll Android events (battery/network/theme/screen-lock/low-memory)")
+	pollInterval := flag.Duration("poll-interval", 30*time.Second, "android events polling interval")
 	flag.Parse()
 	if *token == "" {
 		log.Fatal("token is required (SRS API-03)")
@@ -313,6 +315,9 @@ func main() {
 	api := androidapi.New()
 	api.Start(context.Background())
 	bus := NewBus(100)
+	if *pollEvents {
+		go startAndroidEvents(context.Background(), api, bus, *pollInterval)
+	}
 	mux := setupMux(repo, *root, *token, bus, ghRepos, opts, api, *devFlag, *uiDir)
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	log.Printf("listening on %s", addr)

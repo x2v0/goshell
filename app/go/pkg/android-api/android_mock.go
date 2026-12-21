@@ -32,6 +32,12 @@ func (a *API) Call(ctx context.Context, method string, params map[string]any) (j
 		return json.RawMessage(`[]`), nil
 	case "toast", "vibrate", "torch", "clipboardSet", "notify", "share", "smsSend":
 		return nil, nil
+	case "theme":
+		return json.RawMessage(`{"theme":"dark"}`), nil
+	case "screenLock":
+		return json.RawMessage(`{"locked":false}`), nil
+	case "lowMemory":
+		return json.RawMessage(`{"low":false}`), nil
 	default:
 		return nil, fmt.Errorf("android-api: mock: unknown method: %s", method)
 	}
@@ -57,5 +63,5 @@ var methodsList = []string{
 	"netDns", "netFetch", "calendarEvents", "alarmNext", "filesSave",
 	"audioPlay", "audioPlayStop", "ttsVoices", "ttsStop",
 	"clipboardWatchStart", "clipboardWatchStop", "locationWatchStart",
-	"locationWatchStop", "installApk",
+	"locationWatchStop", "theme", "screenLock", "lowMemory", "installApk",
 }
