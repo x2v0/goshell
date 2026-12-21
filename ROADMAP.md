@@ -39,5 +39,4 @@
 
 ## P2/P3 (остальное)
 - W-9..W-13 (auto-updater, profiles, file assoc, AGENTS.md, application.Mobile).
-- E1/E2 (mtapi — не нужно — mtapi перенесён в goshell).
 - F1–F6 (shell_explain, gh_bulk, webview-dbg UI, sandbox, audit log, release).
