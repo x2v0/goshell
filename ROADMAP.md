@@ -52,8 +52,8 @@
 | # | Шаг | Откуда | Сложность | Скорость | Статус | Критерий |
 |---|---|---|---|---|---|---|
 | M-1 | Mock-бэкенд для `ui/` (`mock.js` / `?mock=1`: перехват `fetch('/api/*')`, `/mcp`, `/andr/*`) | `mtapi/demo/` | 🟢 | ⚡ | ✅ | UI открывается без Go-сервера (`mock.js`, 97 строк) |
-| M-2 | **Wails-подход:** `jsdom` + `node --test` для UI (`tests/e2e/ui.test.js`: вкладки, `runApi`, `loadFiles`, `loadLogs`, `btn-test-auth`, `btn-save`, `bindings.js`) — **НЕ Playwright** (`Unsupported platform: android`) | `mtapi/tests/` + Wails | 🟢 | ⚡ | ⏳ | `make test-ui` (node --test) зелёный |
-| M-3 | JS-линтеры/структурные тесты (`jsdom`, `eslint`, `acorn`, `node --check`) | `mtapi/tests/` | 🟢 | ⚡ | ⏳ | `make test-ui` + lint PASS |
+| M-2 | **Wails-подход:** `jsdom` + `node --test` для UI (`tests/e2e/ui.test.js`: вкладки, `runApi`, `loadFiles`, `loadLogs`, `btn-test-auth`, `btn-save`, `bindings.js`) — **НЕ Playwright** (`Unsupported platform: android`) | `mtapi/tests/` + Wails | 🟢 | ⚡ | ⛔ | `make test-ui` (node --test) зелёный | — cancelled: jsdom/acorn/eslint — external, не в продукте; UI-тесты — `webview-dbg` (на устройстве), если понадобится
+| M-3 | JS-линтеры/структурные тесты (`jsdom`, `eslint`, `acorn`, `node --check`) | `mtapi/tests/` | 🟢 | ⚡ | ⛔ | `make test-ui` + lint PASS | — cancelled: acorn/eslint — external, не в продукте
 | W-1 | MCP `emit_event` / `wait_for_event` (через `Bus`) | Wails `examples/mcp` | 🟢 | ⚡ | ⏳ | `/mcp` tools/list содержит оба; тест `mcp_events.py` |
 | W-2 | Typed Events: реестр `RegisterEventType` + `events.d.ts` в `gen_bindings.py` | Wails `pkg/events` | 🟢 | ⚡ | ⏳ | `events.d.ts` генерируется, `make bindings` ок |
 | W-3 | `make doctor` (`scripts/doctor.py`) | Wails `doctor` | 🟢 | ⚡ | ⏳ | exit 0 при полном наборе |
