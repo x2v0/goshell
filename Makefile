@@ -1,10 +1,13 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android test-mcp-events sick bindings dev dev-apk
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android test-mcp-events test-bindings-events test-doctor doctor sick bindings dev dev-apk
 BUILD_DIR := build
 
 # ---- help ----
 help:  ## Show this help
 	@python3 scripts/help.py
+
+doctor:  ## Check environment (go/python3/node/make/wta/git/bash + files)
+	@python3 scripts/doctor.py
 
 all: $(BUILD_DIR)/base.apk $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/goRW.apk $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/webRW.apk  ## Build all 5 APKs
 
