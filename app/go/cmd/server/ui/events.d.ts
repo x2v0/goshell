@@ -6,8 +6,13 @@ export interface LogEvent { line: string; level?: string }
 export interface BuildEvent { status: string; apk?: string }
 export interface RepoEvent { url: string; branch?: string }
 export interface UIErrorEvent { message: string; stack?: string }
+export interface AndroidBatteryEvent { percentage: number; charging: boolean }
+export interface AndroidNetworkEvent { ssid?: string; rssi?: number }
+export interface AndroidThemeEvent { theme: string }
+export interface AndroidScreenLockEvent { locked: boolean }
+export interface AndroidLowMemoryEvent { low: boolean }
 
-export type EventTopic = "file" | "log" | "build" | "repo" | "ui.error";
+export type EventTopic = "file" | "log" | "build" | "repo" | "ui.error" | "android.battery" | "android.network" | "android.theme" | "android.screen-lock" | "android.low-memory";
 
 export interface GoshellEvent<T extends EventTopic = EventTopic> {
   id: number;

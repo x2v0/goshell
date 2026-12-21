@@ -130,4 +130,9 @@ func init() {
 	RegisterEventType(EventType{Topic: "build", Data: "BuildEvent", Comment: "build result"})
 	RegisterEventType(EventType{Topic: "repo", Data: "RepoEvent", Comment: "repo change"})
 	RegisterEventType(EventType{Topic: "ui.error", Data: "UIErrorEvent", Comment: "UI error boundary"})
+	RegisterEventType(EventType{Topic: "android.battery", Data: "AndroidBatteryEvent", Comment: "android battery status"})
+	RegisterEventType(EventType{Topic: "android.network", Data: "AndroidNetworkEvent", Comment: "android wifi/network info"})
+	RegisterEventType(EventType{Topic: "android.theme", Data: "AndroidThemeEvent", Comment: "android theme (dark/light)"})
+	RegisterEventType(EventType{Topic: "android.screen-lock", Data: "AndroidScreenLockEvent", Comment: "android screen lock state"})
+	RegisterEventType(EventType{Topic: "android.low-memory", Data: "AndroidLowMemoryEvent", Comment: "android low memory flag"})
 }
