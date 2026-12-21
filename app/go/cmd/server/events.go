@@ -92,3 +92,42 @@ func (b *Bus) Subscribe(topics []string, lastID int64) (<-chan Event, func()) {
 	}
 	return ch, unsub
 }
+
+// EventType — метаданные типа события (топик + Go-тип Data).
+type EventType struct {
+	Topic   string `json:"topic"`
+	Data    string `json:"data"`
+	Comment string `json:"comment,omitempty"`
+}
+
+var eventTypes = []EventType{}
+var eventTypesMu sync.Mutex
+
+// RegisterEventType — добавить тип события (dedup по Topic).
+func RegisterEventType(t EventType) {
+	eventTypesMu.Lock()
+	defer eventTypesMu.Unlock()
+	for _, e := range eventTypes {
+		if e.Topic == t.Topic {
+			return
+		}
+	}
+	eventTypes = append(eventTypes, t)
+}
+
+// EventTypes — копия реестра типов событий.
+func EventTypes() []EventType {
+	eventTypesMu.Lock()
+	defer eventTypesMu.Unlock()
+	out := make([]EventType, len(eventTypes))
+	copy(out, eventTypes)
+	return out
+}
+
+func init() {
+	RegisterEventType(EventType{Topic: "file", Data: "FileEvent", Comment: "file saved (path)"})
+	RegisterEventType(EventType{Topic: "log", Data: "LogEvent", Comment: "log line"})
+	RegisterEventType(EventType{Topic: "build", Data: "BuildEvent", Comment: "build result"})
+	RegisterEventType(EventType{Topic: "repo", Data: "RepoEvent", Comment: "repo change"})
+	RegisterEventType(EventType{Topic: "ui.error", Data: "UIErrorEvent", Comment: "UI error boundary"})
+}
