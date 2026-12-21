@@ -94,4 +94,39 @@
     // fallback: real fetch
     return origFetch(input, init);
   };
+  // W-14: fake EventSource for mock mode (no real /api/events).
+  // Keeps app.js reactive subscription working in GitHub Pages demo.
+  if (!window.__MOCK_EVENTSOURCE__) {
+    window.__MOCK_EVENTSOURCE__ = true;
+    function FakeEventSource(url) {
+      this.url = url;
+      this.readyState = 1;
+      this._listeners = {};
+      const self = this;
+      setTimeout(function () {
+        if (typeof self.onopen === 'function') self.onopen({ type: 'open' });
+      }, 0);
+    }
+    FakeEventSource.prototype.addEventListener = function (type, fn) {
+      if (!this._listeners[type]) this._listeners[type] = [];
+      this._listeners[type].push(fn);
+    };
+    FakeEventSource.prototype.removeEventListener = function (type, fn) {
+      const arr = this._listeners[type] || [];
+      const i = arr.indexOf(fn);
+      if (i >= 0) arr.splice(i, 1);
+    };
+    FakeEventSource.prototype.close = function () {
+      this.readyState = 2;
+    };
+    // fake emit (for tests / manual)
+    FakeEventSource.prototype._emit = function (type, data) {
+      const arr = this._listeners[type] || [];
+      const ev = { type: type, data: JSON.stringify(data) };
+      for (let i = 0; i < arr.length; i++) {
+        try { arr[i](ev); } catch (e) {}
+      }
+    };
+    window.EventSource = FakeEventSource;
+  }
 })();

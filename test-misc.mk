@@ -1,6 +1,6 @@
 # test-misc.mk — остальные тесты (вынесено из Makefile)
 
-tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write test-github-cache test-mcp test-mcp-github test-mcp-shell test-shell-ro test-options test-mcp-android test-mcp-events test-mcp-ui test-bindings-events test-doctor test-events-android test-demo-pages  ## Run all (Go unit + Python integration)
+tests: test-unit test-goRO test-goRW test-webRO test-webRW test-ipc test-token test-contract test-idem test-sse test-events test-ws test-github test-github-write test-github-cache test-mcp test-mcp-github test-mcp-shell test-shell-ro test-options test-mcp-android test-mcp-events test-mcp-ui test-bindings-events test-doctor test-events-android test-demo-pages test-reactive-ui  ## Run all (Go unit + Python integration)
 
 
 test-bindings-events:  ## bindings_events: events.d.ts generated (W-2)
@@ -22,3 +22,7 @@ test-events-android: $(BUILD_DIR)/server_host  ## Android events (polling): batt
 
 test-demo-pages:  ## demo_pages: docs/demo/ (GitHub Pages mock demo)
 	@python3 tests/demo_pages.py
+
+
+test-reactive-ui:  ## reactive_ui: EventSource (SSE) for log/file, FakeEventSource in mock.js
+	@python3 tests/reactive_ui.py
