@@ -16,6 +16,33 @@
 1. **LEGO-конструктор** — кубики (build tags) комбинируются, не вкладываются. Любой тип приложения собирается из кубиков: `ro`/`rw` × `headless`/`web` + `shell`, `android-api`, `events`, `github`, `mcp`, `webview-dbg`.
 2. **`sick` — самый толстый кубик** — все кубики вместе (rw + web + shell allow) — базис `deepsick`.
 
+## 1.5. Догнать и перегнать Claude Code
+
+**Цель:** `deepsick` на **телефоне** — не хуже Claude Code по shell/файлам/MCP, и **лучше** по Android-API + APK.
+
+### Что догоняем (паритет с Claude Code)
+
+| Свойство | Claude Code | `deepsick` (сейчас) | Статус |
+|---|---|---|---|
+| **Shell** | sandbox (Seatbelt/bubblewrap) | `shell_exec` (whitelist + deny, compile-time `rw`) | ⏳ sandbox (SHELL.md TODO #1) |
+| **Файлы** | локально | SAF (без `READ_EXTERNAL_STORAGE`) | ✅ |
+| **MCP** | MCP-клиент | `/mcp` (33 tools, JSON-RPC 2.0) | ✅ |
+| **GitHub** | `gh` CLI | `gh_*` (19 tools, MCP `gh_raw`) | ✅ |
+| **APK-сборка** | нет | `make apk` (~17 сек) | ✅ **обгон** |
+| **Android API** | нет | 71 метод (`/api/andr/*`, MCP `android`) | ✅ **обгон** |
+| **Среда** | облако / desktop | **телефон** (Termux, 100% local) | ✅ **обгон** |
+
+### Первый шаг — APK на телефоне
+
+**`from-scratch-to-APK`** — `gh repo create` → `go mod init` → `wta init` → `make apk` → `gh release create`.
+Документ: `docs/from-scratch-to-apk.md`. Тест: `tests/from_scratch.py` (mock GitHub, порт 8372, 7 шагов).
+
+### Что не делаем
+
+- Не заменяем Claude Code (это **другой** инструмент — облако/desktop).
+- Не гонимся за sandbox сейчас (SHELL.md TODO #1 — приоритет **средний**).
+- Не тащим Playwright/Chromium (W-15 — ⛔, Chromium ≠ WebView).
+
 ## 2. Архитектура
 
 `goshell` — Android-бэкенд на Go. **LEGO-модель**: кубики (build tags) комбинируются, а не вкладываются.
