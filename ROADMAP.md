@@ -29,7 +29,7 @@
 - ✅ `MCP` — 33 tools.
 - ✅ `REST` — `/api/*`, `/api/events` SSE, `/api/ws` WS, `/mcp`.
 - ✅ **`/shell` REST** — для автоматизации (deepsick Go) — `POST /shell` (`{cmd, args, cwd, timeout}` → `{stdout, stderr, exit_code}`).
-- ⏳ **Пример «from scratch to APK»** — документ + тест (`gh repo create` → `go mod init` → `make apk` → `gh release create` → GitHub Actions).
+- ✅ **Пример «from scratch to APK»** — документ + тест (`gh repo create` → `go mod init` → `make apk` → `gh release create` → GitHub Actions).
 - ⏳ **GitHub Actions** — CI workflow (Ubuntu + Android SDK + `wta build`).
 
 ### Externals (универсальность)
