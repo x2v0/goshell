@@ -365,3 +365,15 @@ Android seccomp блокирует `faccessat2` → SIGSYS.
 и **все** callers (включая `*_test.go`).
 
 **Статус:** фикс (v0.1.9), GREEN (`go vet`/`go test` PASS).
+
+---
+
+## BUG-024: `AndroidApiImpl` не реализует `openURL`/`biometrics`/`secureStorage` (W-6) — javac падает
+
+**Симптом:** `make sick` → `goRO.apk` — `javac failed: AndroidApiImpl is not abstract and does not override abstract method openURL(String) in AndroidAPI`.
+
+**Причина:** `android/AndroidAPI.java` (интерфейс) получил `openURL`/`biometrics`/`secureStorage` (W-6), но `android/AndroidApiImpl.java` — нет. `goRO.apk` не собирался → `sick.apk` не собирался.
+
+**Фикс:** `android/AndroidApiImpl.java` — добавлены `biometrics()` (`KeyguardManager.isDeviceSecure`), `secureStorage(key,value)` (`SharedPreferences`), `openURL(url)` (`Intent.ACTION_VIEW`).
+
+**Статус:** фикс (v0.1.9), `make sick` — EXIT 0, `sick.apk` 14.2 MB.

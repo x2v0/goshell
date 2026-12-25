@@ -33,6 +33,10 @@ const version = "0.1.8"
 // nil in RO → /shell not registered.
 var initShellRestFn func(*shellCfg) http.HandlerFunc
 
+// initMeshFn — hook for mesh (set in mesh_sick.go under //go:build sick).
+// nil in RO/non-sick → mesh not started.
+var initMeshFn func()
+
 type ringWriter struct{}
 
 func (ringWriter) Write(p []byte) (int, error) {
@@ -318,6 +322,12 @@ func main() {
 	shCfg := newShellCfg(*allowShell, *shellAllow, *shellTimeout, *shellMaxOut, *root)
 	if initMCPShellFn != nil {
 		initMCPShellFn(shCfg)
+	}
+	if initMeshFn != nil {
+		initMeshFn()
+	}
+	if initMCPMeshFn != nil {
+		initMCPMeshFn()
 	}
 	opts := buildOptions(*root, *storageURL, ghRepos, shCfg)
 	api := androidapi.New()

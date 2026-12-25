@@ -2057,4 +2057,39 @@ public class AndroidApiImpl implements AndroidAPI {
         return new JSONObject().put("installer_opened", true).put("path", cp).toString();
     }
 
+    // W-6: Wails Android.* gaps
+    @Override
+    public String biometrics() throws Exception {
+        android.app.KeyguardManager km =
+                (android.app.KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+        boolean secure = km != null && km.isDeviceSecure();
+        return new JSONObject()
+                .put("available", secure)
+                .put("enrolled", secure)
+                .put("type", secure ? "device_credential" : "none")
+                .toString();
+    }
+
+    @Override
+    public String secureStorage(String key, String value) throws Exception {
+        android.content.SharedPreferences sp =
+                ctx.getSharedPreferences("mtapi_secure", Context.MODE_PRIVATE);
+        if (value == null || value.isEmpty()) {
+            String v = sp.getString(key, "");
+            return new JSONObject().put("key", key).put("value", v).toString();
+        }
+        sp.edit().putString(key, value).apply();
+        return new JSONObject().put("key", key).put("stored", true).toString();
+    }
+
+    @Override
+    public String openURL(String url) throws Exception {
+        if (url == null || url.isEmpty()) throw new RuntimeException("url_required");
+        android.content.Intent i = new android.content.Intent(
+                android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(i);
+        return new JSONObject().put("opened", true).put("url", url).toString();
+    }
+
 }

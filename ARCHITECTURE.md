@@ -33,9 +33,17 @@
 | **UI** | `web` | `embed` (HTML/CSS/JS) | `webRO`/`webRW`/`sick` |
 | **sick** | `sick` | shell allow (auto) | `sick` |
 | **webview-dbg** | отдельный модуль (`x2v0/webview-dbg`) | `Pages`, `Handler`, `JS`, CDP-клиент | `/api/devtools/json`, 6 `ui_*` |
+| **mesh** | `sick` (`pkg/mesh`, `ygg`) | Yggdrasil-нод (встроенный, без демона) | `sick` (3 MCP: `mesh_status`, `mesh_lan`, `mesh_direct`) |
 | **android-api** | отдельный модуль (`pkg/android-api/`) | `Process` + JSON-RPC | `/api/andr/*`, MCP `android`+`android_methods` |
 
 **`shell` = `rw` + `-allow-shell` (runtime); `sick` — `allow = true` (compile-time).** `ro + -allow-shell` → `log.Fatal` (SRS SHELL-01).
+
+## 🕸 Mesh (`pkg/mesh`, `ygg`, `sick`)
+
+`ygg` (MIT, чистый Go) — встроенный Yggdrasil-нод. `mesh_sick.go` (`//go:build rw && web && sick`): `initMesh` + `initMCPMesh` (хуки).
+- MCP: `mesh_status` (`{ok,address,connected}`), `mesh_lan` (`enabled,password`), `mesh_direct` (`action,peer`).
+- `Makefile`: `server_sick` — `-ldflags="-s -w -checklinkname=0"` (нужно для `wlynxg/anet`).
+- `AndroidApiImpl.java`: `biometrics`, `secureStorage`, `openURL` (W-6).
 
 ## 🪝 Compile-time hooks
 
