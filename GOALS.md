@@ -119,6 +119,7 @@
 | UI | `web` | `embed` (HTML/CSS/JS) | `webRO`/`webRW`/`sick` |
 | sick | `sick` | shell allow (auto) | `sick` |
 | webview-dbg | отдельный модуль | CDP-клиент | `/api/devtools/json`, 6 `ui_*` |
+| mesh | `sick` (`pkg/mesh`, `ygg`) | Yggdrasil-нод (MIT) | `sick` (`mesh_*` 3 tools) |
 | android-api | отдельный модуль | `Process` + JSON-RPC (71 метод) | `/api/andr/*`, MCP `android`+`android_methods` |
 
 ### 3.1. Референсы (идеи, не код)

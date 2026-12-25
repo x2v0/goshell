@@ -457,6 +457,9 @@ func mcpTools(ghRepos map[string]*github.Repo) []toolSpec {
 	if mcpShellToolsFn != nil {
 		tools = append(tools, mcpShellToolsFn(ghRepos)...)
 	}
+	if mcpMeshToolsFn != nil {
+		tools = append(tools, mcpMeshToolsFn(ghRepos)...)
+	}
 	return tools
 }
 
@@ -1221,6 +1224,9 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		if mcpShellCallFn != nil && mcpShellCallFn(ctx, w, req) {
 			return
 		}
+		if mcpMeshCallFn != nil && mcpMeshCallFn(ctx, w, req) {
+			return
+		}
 		mcpErr(w, req.ID, -32602, "unknown tool: "+p.Name)
 	}
 }
@@ -1279,6 +1285,16 @@ var mcpShellToolsFn func(ghRepos map[string]*github.Repo) []toolSpec
 // mcpShellCallFn — hook для обработки tools/call с именем shell_exec (rw only).
 // nil в RO → default ветка mcpErr "unknown tool".
 var mcpShellCallFn func(ctx context.Context, w http.ResponseWriter, req rpcRequest) bool
+
+// mcpMeshToolsFn — hook для mesh_* (устанавливается в mesh_sick.go под //go:build sick).
+// nil в RO/webRO/webRW → mesh_* не появляются в tools/list.
+var mcpMeshToolsFn func(ghRepos map[string]*github.Repo) []toolSpec
+
+// mcpMeshCallFn — hook для обработки tools/call с именем mesh_* (sick only).
+var mcpMeshCallFn func(ctx context.Context, w http.ResponseWriter, req rpcRequest) bool
+
+// initMCPMeshFn — hook для инициализации mesh hooks (set в mesh_sick.go под //go:build sick).
+var initMCPMeshFn func()
 
 // ensure strings used (for future)
 var _ = strings.TrimSpace

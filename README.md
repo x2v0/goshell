@@ -12,6 +12,7 @@
 - **webview-dbg** — CDP (`ui_dom_html`, `ui_dom_query`, `ui_js_eval`, `ui_click`, `ui_type`, `ui_screenshot_dom`) — 6 `ui_*` MCP.
 - **events.Android.*** — 5 типов (battery, network, theme, screen-lock, low-memory) — polling (`-poll-events`, `-poll-interval`).
 - **shell_exec** (`rw` + `-allow-shell`, в `sick` — auto) — whitelist (`go`, `git`, `make`, `ls`, `cat`, `pwd`, `echo`, `python3`, `wta`), без `sh -c`, cwd внутри root.
+- **mesh (`ygg`)**: встроенный Yggdrasil-нод — `mesh_status`, `mesh_lan`, `mesh_direct` (MCP, `sick`).
 - **GitHub** (`gh_*`, 19 tools) + **DoH** (без VPN).
 - **MCP `/mcp`** — JSON-RPC 2.0 (stateless 2026-07-28) — **33 tools** (с `-gh` + `-allow-shell`).
 - **SSE/WS** — `/api/events`, `/api/ws` (три представления `Bus`).

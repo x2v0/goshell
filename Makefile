@@ -48,7 +48,7 @@ $(BUILD_DIR)/server_web_rw: $(GO_SRCS) $(UI_SRCS) | $(BUILD_DIR)
 
 $(BUILD_DIR)/server_sick: $(GO_SRCS) $(UI_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_sick ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web sick" -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
+	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web sick" -trimpath -ldflags="-s -w -checklinkname=0" -o ../../$@ ./cmd/server
 
 # ---- APK targets (with inline staging) ----
 $(BUILD_DIR)/goRO.apk: $(BUILD_DIR)/base.apk $(BUILD_DIR)/server_ro
