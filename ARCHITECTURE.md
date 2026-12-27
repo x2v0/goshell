@@ -154,6 +154,23 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 **Контракт:** `docs/IPC-v1.md`, REST API, MCP (`/mcp`, 33 tools).
 **Build tags:** `rw`, `web`, `sick`. `shell` — не тег (`rw` + `-allow-shell`). RO-семантика на сборке.
 
+**Архитектура `ctx`-плагинов (`stc-go`):** все кубики `goshell` = `ctx`-плагины (`stc-go` fibers). Пример — `mesh`:
+
+| Кубик `goshell` | `stc-go` плагин (`deepsick`) | Что даёт |
+|---|---|---|
+| `mesh` (`ygg`) | `mesh` | 3 MCP (`mesh_status`/`mesh_lan`/`mesh_direct`) |
+| `android-api` (71) | `android` | MCP `android`+`android_methods`, REST `/api/andr/*` |
+| `dns` (DoH) | `dns` | DoH для `github` |
+| `webview-dbg` (CDP) | `webview-dbg` | 6 `ui_*` MCP |
+| `shell` | `shell` | MCP `shell_exec`, REST `/shell` |
+| `events` | `events` | `Bus`, `emit_event`/`wait_for_event`, SSE/WS |
+| `github` | `github` | `gh_*` 19 MCP |
+| `mcp` | `mcp` | `/mcp` JSON-RPC 2.0 |
+| `safblob` | `safblob` | SAF (Unix-сокет) |
+| `sick` | `sick` | базис APK (rw+web+shell allow) |
+
+**Правило:** каждый кубик `goshell` (`sick`) — `stc-go` fiber (`Component`/`Inverse`) — revertible effects (LIFO), reactive coeffects (`Inject`), hot-reload. Не меняем ядро — добавляем fiber. Внутри плагина — свои MCP-инструменты.
+
 ## 🧪 Тесты
 
 - Go unit: `test-unit` (4 tag-комбинации).
