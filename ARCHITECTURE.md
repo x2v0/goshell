@@ -171,6 +171,8 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 
 **Правило:** каждый кубик `goshell` (`sick`) — `stc-go` fiber (`Component`/`Inverse`) — revertible effects (LIFO), reactive coeffects (`Inject`), hot-reload. Не меняем ядро — добавляем fiber. Внутри плагина — свои MCP-инструменты.
 
+**Универсальность:** параметры плагина — env (не хардкод; `GITHUB_URL`, ...); если не задано — плагин пропускается (log), не падает; ошибка init — log, не падает (как `mesh`/`android-api`/`dns`).
+
 ## 🧪 Тесты
 
 - Go unit: `test-unit` (4 tag-комбинации).
