@@ -5,26 +5,13 @@ import (
 	"sort"
 	"time"
 
+	"github.com/x2v0/goshell/pkg/mcp"
 	"github.com/x2v0/goshell/pkg/repository/github"
 )
 
-type ShellOpts struct {
-	Allow    bool     `json:"allow"`
-	AllowSet []string `json:"allowSet,omitempty"`
-	Timeout  string   `json:"timeout,omitempty"`
-	MaxOut   int      `json:"maxOutput,omitempty"`
-}
-
-type Options struct {
-	Root      string    `json:"root"`
-	Mode      string    `json:"mode"`
-	Variant   string    `json:"variant"`
-	Version   string    `json:"version"`
-	Endpoints []string  `json:"endpoints"`
-	GitHub    []string  `json:"github,omitempty"`
-	Shell     *ShellOpts `json:"shell,omitempty"`
-	Storage   string    `json:"storage,omitempty"`
-}
+// ShellOpts / Options — алиасы на pkg/mcp (ядро).
+type ShellOpts = mcp.ShellOpts
+type Options = mcp.Options
 
 func buildOptions(root, storageURL string, ghRepos map[string]*github.Repo, shCfg *shellCfg) Options {
 	opts := Options{
