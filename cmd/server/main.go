@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	"github.com/x2v0/goshell/pkg/events"
+	"github.com/x2v0/goshell/pkg/mcp"
 	"github.com/x2v0/goshell/pkg/repository"
 	"github.com/x2v0/goshell/pkg/repository/github"
 	"github.com/x2v0/goshell/pkg/android-api"
@@ -36,6 +37,14 @@ var initShellRestFn func(*shellCfg) http.HandlerFunc
 // initMeshFn — hook for mesh (set in mesh_sick.go under //go:build sick).
 // nil in RO/non-sick → mesh not started.
 var initMeshFn func()
+
+// registerShellFn — hook for shell_exec MCP tool (set in mcp_shell.go under //go:build rw).
+// nil in RO → shell_exec not registered.
+var registerShellFn func(*mcp.MCP, *shellCfg)
+
+// registerMeshFn — hook for mesh_* MCP tools (set in mesh_sick.go under //go:build sick).
+// nil in RO/webRO/webRW → mesh_* not registered.
+var registerMeshFn func(*mcp.MCP)
 
 type ringWriter struct{}
 
@@ -94,15 +103,15 @@ func setupMux(repo repository.Repository, root string, token string, bus *events
 				http.Error(w, "requestId is required (SRS Write intent)", http.StatusBadRequest)
 				return
 			}
-			if prev, ok := idemGet(body.RequestID); ok {
-				w.WriteHeader(prev.status)
-				w.Write([]byte(prev.body))
+			if prev, ok := mcp.IdemGet(body.RequestID); ok {
+				w.WriteHeader(prev.Status)
+				w.Write([]byte(prev.Body))
 				return
 			}
 			err := repo.Save(r.Context(), body.Path, []byte(body.Content))
 			if err != nil {
 				if errors.Is(err, repository.ErrReadOnly) {
-					idemPut(body.RequestID, idemResult{http.StatusMethodNotAllowed, "read-only repository\n"})
+					mcp.IdemPut(body.RequestID, mcp.IdemResult{Status: http.StatusMethodNotAllowed, Body: "read-only repository\n"})
 					http.Error(w, "read-only repository", http.StatusMethodNotAllowed)
 					return
 				}
@@ -114,7 +123,7 @@ func setupMux(repo repository.Repository, root string, token string, bus *events
 				return
 			}
 			bus.Emit("file", map[string]any{"path": body.Path})
-			idemPut(body.RequestID, idemResult{http.StatusOK, ""})
+			mcp.IdemPut(body.RequestID, mcp.IdemResult{Status: http.StatusOK, Body: ""})
 			w.WriteHeader(http.StatusOK)
 			return
 		case http.MethodGet:
@@ -182,7 +191,19 @@ func setupMux(repo repository.Repository, root string, token string, bus *events
 		http.NotFound(w, r)
 	}))
 
-	mux.HandleFunc("/mcp", auth(mcpHandler(repo, bus, ghRepos, opts, api)))
+	m := mcp.New(opts, "goshell")
+	registerFileTools(m, repo, bus)
+	registerGHTools(m, ghRepos)
+	registerAndroidTools(m, api)
+	registerEventsTools(m, bus)
+	registerUITools(m)
+	if registerShellFn != nil {
+		registerShellFn(m, shCfg)
+	}
+	if registerMeshFn != nil {
+		registerMeshFn(m)
+	}
+	mux.HandleFunc("/mcp", auth(m.Handle))
 
 	if initShellRestFn != nil {
 		mux.HandleFunc("/shell", auth(initShellRestFn(shCfg)))
@@ -244,14 +265,8 @@ func main() {
 		log.Fatalf("GitHub init failed: %v", err)
 	}
 	shCfg := newShellCfg(*allowShell, *shellAllow, *shellTimeout, *shellMaxOut, *root)
-	if initMCPShellFn != nil {
-		initMCPShellFn(shCfg)
-	}
 	if initMeshFn != nil {
 		initMeshFn()
-	}
-	if initMCPMeshFn != nil {
-		initMCPMeshFn()
 	}
 	opts := buildOptions(*root, *storageURL, ghRepos, shCfg)
 	api := androidapi.New()

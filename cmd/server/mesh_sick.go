@@ -7,10 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
 
+	"github.com/x2v0/goshell/pkg/mcp"
 	"github.com/x2v0/goshell/pkg/mesh"
-	"github.com/x2v0/goshell/pkg/repository/github"
 )
 
 // initMesh — запускает Yggdrasil-нод в sick-сборке (compile-time).
@@ -26,89 +25,74 @@ func initMesh() {
 
 func init() {
 	initMeshFn = initMesh
-	initMCPMeshFn = initMCPMesh
+	registerMeshFn = registerMesh
 }
 
-// initMCPMesh — устанавливает mcpMeshToolsFn и mcpMeshCallFn (замыкания над mesh).
-func initMCPMesh() {
-	mcpMeshToolsFn = func(ghRepos map[string]*github.Repo) []toolSpec {
-		return []toolSpec{
-			{
-				Name:        "mesh_status",
-				Description: "Yggdrasil mesh status: address, connected, LAN, direct.",
-				InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
-			},
-			{
-				Name:        "mesh_lan",
-				Description: "Yggdrasil LAN discovery: enable/disable, optional password.",
-				InputSchema: map[string]any{
-					"type":     "object",
-					"required": []string{"enabled"},
-					"properties": map[string]any{
-						"enabled":  map[string]any{"type": "boolean"},
-						"password": map[string]any{"type": "string", "description": "optional LAN password"},
-					},
-				},
-			},
-			{
-				Name:        "mesh_direct",
-				Description: "Yggdrasil direct links: enable/disable, allow/start with peer.",
-				InputSchema: map[string]any{
-					"type":     "object",
-					"required": []string{"action"},
-					"properties": map[string]any{
-						"action": map[string]any{"type": "string", "description": "enable | disable | allow | start"},
-						"peer":   map[string]any{"type": "string", "description": "peer IPv6 (for allow/start)"},
-					},
-				},
-			},
-		}
-	}
-	mcpMeshCallFn = func(ctx context.Context, w http.ResponseWriter, req rpcRequest) bool {
-		var p struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
-		}
-		if err := json.Unmarshal(req.Params, &p); err != nil {
-			return false
-		}
-		if p.Name != "mesh_status" && p.Name != "mesh_lan" && p.Name != "mesh_direct" {
-			return false
-		}
-		n := mesh.Get()
-		if n == nil {
-			mcpToolError(w, req.ID, fmt.Errorf("mesh not started"))
-			return true
-		}
-		switch p.Name {
-		case "mesh_status":
+// registerMesh — mesh_status, mesh_lan, mesh_direct (Yggdrasil).
+func registerMesh(m *mcp.MCP) {
+	m.Register(mcp.Tool{
+		ToolSpec: mcp.ToolSpec{
+			Name:        "mesh_status",
+			Description: "Yggdrasil mesh status: address, connected, LAN, direct.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		Handler: func(ctx context.Context, args json.RawMessage) (any, error) {
+			n := mesh.Get()
+			if n == nil {
+				return toolErr(fmt.Errorf("mesh not started")), nil
+			}
 			b, _ := json.Marshal(n.Status())
-			mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
-			return true
-		case "mesh_lan":
+			return mcp.ToolResult{Content: []mcp.ToolContent{{Type: "text", Text: string(b)}}}, nil
+		},
+	})
+	m.Register(mcp.Tool{
+		ToolSpec: mcp.ToolSpec{
+			Name:        "mesh_lan",
+			Description: "Yggdrasil LAN discovery: enable/disable, optional password.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"enabled"},
+				"properties": map[string]any{
+					"enabled":  map[string]any{"type": "boolean"},
+					"password": map[string]any{"type": "string", "description": "optional LAN password"},
+				},
+			},
+		},
+		Handler: func(ctx context.Context, args json.RawMessage) (any, error) {
 			var a struct {
 				Enabled  bool   `json:"enabled"`
 				Password string `json:"password"`
 			}
-			if err := json.Unmarshal(p.Arguments, &a); err != nil {
-				mcpToolError(w, req.ID, fmt.Errorf("bad arguments: %v", err))
-				return true
+			if err := json.Unmarshal(args, &a); err != nil {
+				return toolErr(fmt.Errorf("bad arguments: %v", err)), nil
 			}
 			if err := mesh.SetLAN(a.Enabled, a.Password); err != nil {
-				mcpToolError(w, req.ID, err)
-				return true
+				return toolErr(err), nil
 			}
 			b, _ := json.Marshal(map[string]any{"ok": true, "lan": a.Enabled})
-			mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
-			return true
-		case "mesh_direct":
+			return mcp.ToolResult{Content: []mcp.ToolContent{{Type: "text", Text: string(b)}}}, nil
+		},
+	})
+	m.Register(mcp.Tool{
+		ToolSpec: mcp.ToolSpec{
+			Name:        "mesh_direct",
+			Description: "Yggdrasil direct links: enable/disable, allow/start with peer.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"action"},
+				"properties": map[string]any{
+					"action": map[string]any{"type": "string", "description": "enable | disable | allow | start"},
+					"peer":   map[string]any{"type": "string", "description": "peer IPv6 (for allow/start)"},
+				},
+			},
+		},
+		Handler: func(ctx context.Context, args json.RawMessage) (any, error) {
 			var a struct {
 				Action string `json:"action"`
 				Peer   string `json:"peer"`
 			}
-			if err := json.Unmarshal(p.Arguments, &a); err != nil || a.Action == "" {
-				mcpToolError(w, req.ID, fmt.Errorf("action is required"))
-				return true
+			if err := json.Unmarshal(args, &a); err != nil || a.Action == "" {
+				return toolErr(fmt.Errorf("action is required")), nil
 			}
 			switch a.Action {
 			case "enable":
@@ -117,24 +101,19 @@ func initMCPMesh() {
 				mesh.SetDirect(false)
 			case "allow":
 				if a.Peer == "" {
-					mcpToolError(w, req.ID, fmt.Errorf("peer is required for allow"))
-					return true
+					return toolErr(fmt.Errorf("peer is required for allow")), nil
 				}
 				mesh.AllowDirect(a.Peer)
 			case "start":
 				if a.Peer == "" {
-					mcpToolError(w, req.ID, fmt.Errorf("peer is required for start"))
-					return true
+					return toolErr(fmt.Errorf("peer is required for start")), nil
 				}
 				mesh.StartDirect(a.Peer)
 			default:
-				mcpToolError(w, req.ID, fmt.Errorf("unknown action: %s", a.Action))
-				return true
+				return toolErr(fmt.Errorf("unknown action: %s", a.Action)), nil
 			}
 			b, _ := json.Marshal(map[string]any{"ok": true, "action": a.Action})
-			mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
-			return true
-		}
-		return false
-	}
+			return mcp.ToolResult{Content: []mcp.ToolContent{{Type: "text", Text: string(b)}}}, nil
+		},
+	})
 }
