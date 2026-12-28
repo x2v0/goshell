@@ -1,4 +1,4 @@
-package main
+package events
 
 import (
 	"bufio"
@@ -203,7 +203,7 @@ func (c *wsConn) closeWith(code uint16, reason string) {
 	c.conn.Close()
 }
 
-func wsHandler(bus *Bus) http.HandlerFunc {
+func Handler(bus *Bus) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", "GET")

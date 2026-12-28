@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/x2v0/goshell/pkg/events"
 )
 
 const testToken = "test-token-xyz"
@@ -18,7 +20,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if err != nil {
 		t.Fatalf("setupStorage: %v", err)
 	}
-	mux := setupMux(repo, dir, testToken, NewBus(100), nil, Options{}, nil, false, "", nil)
+	mux := setupMux(repo, dir, testToken, events.NewBus(100), nil, Options{}, nil, false, "", nil)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv

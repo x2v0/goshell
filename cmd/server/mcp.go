@@ -13,6 +13,7 @@ import (
 
 	"sort"
 
+	"github.com/x2v0/goshell/pkg/events"
 	"github.com/x2v0/goshell/pkg/repository"
 	"github.com/x2v0/goshell/pkg/repository/github"
 	"github.com/x2v0/goshell/pkg/android-api"
@@ -473,7 +474,7 @@ func mcpResult(w http.ResponseWriter, id any, result any) {
 	json.NewEncoder(w).Encode(rpcResponse{JSONRPC: "2.0", ID: id, Result: result})
 }
 
-func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, opts Options, api *androidapi.API) http.HandlerFunc {
+func mcpHandler(repo repository.Repository, bus *events.Bus, ghRepos map[string]*github.Repo, opts Options, api *androidapi.API) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
@@ -513,7 +514,7 @@ func mcpHandler(repo repository.Repository, bus *Bus, ghRepos map[string]*github
 	}
 }
 
-func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *Bus, ghRepos map[string]*github.Repo, api *androidapi.API, req rpcRequest) {
+func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Repository, bus *events.Bus, ghRepos map[string]*github.Repo, api *androidapi.API, req rpcRequest) {
 	var p struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
@@ -1068,18 +1069,18 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 		defer unsub()
 		wctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
-		events := []Event{}
+		evs := []events.Event{}
 		timedOut := false
 	loop:
 		for {
 			select {
 			case e := <-ch:
-				events = append(events, e)
+				evs = append(evs, e)
 				for {
 					select {
 					case e := <-ch:
-						events = append(events, e)
-						if len(events) >= 100 {
+						evs = append(evs, e)
+						if len(evs) >= 100 {
 							break loop
 						}
 					default:
@@ -1091,7 +1092,7 @@ func mcpToolCall(w http.ResponseWriter, r *http.Request, repo repository.Reposit
 				break loop
 			}
 		}
-		b, _ := json.Marshal(map[string]any{"events": events, "timed_out": timedOut})
+		b, _ := json.Marshal(map[string]any{"events": evs, "timed_out": timedOut})
 		mcpResult(w, req.ID, toolCallResult{Content: []toolContent{{Type: "text", Text: string(b)}}})
 	case "ui_dom_html":
 		tout, err := uiTimeout(p.Arguments)

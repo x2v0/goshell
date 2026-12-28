@@ -169,7 +169,11 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 | `safblob` | `safblob` | SAF (Unix-сокет) |
 | `sick` | `sick` | базис APK (rw+web+shell allow) |
 
+
 **Правило:** каждый кубик `goshell` (`sick`) — `stc-go` fiber (`Component`/`Inverse`) — revertible effects (LIFO), reactive coeffects (`Inject`), hot-reload. Не меняем ядро — добавляем fiber. Внутри плагина — свои MCP-инструменты.
+
+**Плагин использует `import` кубика** (не переписывает логику): `github.com/x2v0/goshell/pkg/<name>` → `stc.Component{Name, Apply}` → `ctx.Effect(func() stc.Inverse { ... return func() error { return Close() } })`. Пример — `mesh`: `cmd/core/mesh_plugin.go` → `import "github.com/x2v0/goshell/pkg/mesh"` → `mesh.Init()` / `mesh.Close()`.
+Если кубик ещё в `cmd/server/` (`package main` — `events`, `shell`, `mcp`) — сначала вынести в `pkg/<name>/`, затем плагин в deepsick (как `mesh`).
 
 **Универсальность:** параметры плагина — env (не хардкод; `GITHUB_URL`, ...); если не задано — плагин пропускается (log), не падает; ошибка init — log, не падает (как `mesh`/`android-api`/`dns`).
 
