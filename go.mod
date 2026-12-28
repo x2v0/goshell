@@ -1,6 +1,11 @@
-module github.com/x2v0/goshell/app/go
+module github.com/x2v0/goshell
 
 go 1.27.4
+
+require (
+	github.com/svanichkin/ygg v0.8.0
+	github.com/x2v0/webview-dbg v0.0.0-20261216164312-d7e48227802f
+)
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
@@ -13,9 +18,7 @@ require (
 	github.com/google/btree v1.1.3 // indirect
 	github.com/hjson/hjson-go/v4 v4.7.1 // indirect
 	github.com/quic-go/quic-go v0.66.0 // indirect
-	github.com/svanichkin/ygg v0.8.0 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
-	github.com/x2v0/webview-dbg v0.0.0-20261216164312-d7e48227802f // indirect
 	github.com/yggdrasil-network/yggdrasil-go v0.5.15 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/exp v0.0.0-20261210151726-b1bff2ab1152 // indirect
@@ -26,4 +29,4 @@ require (
 	gvisor.dev/gvisor v0.0.0-20261211183550-f1f2ead70338 // indirect
 )
 
-replace github.com/x2v0/webview-dbg => ../../../webview-dbg
+replace github.com/x2v0/webview-dbg => ../webview-dbg

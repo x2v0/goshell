@@ -16,9 +16,9 @@ import (
 	"time"
 	"sync"
 
-	"github.com/x2v0/goshell/app/go/pkg/repository"
-	"github.com/x2v0/goshell/app/go/pkg/repository/github"
-	"github.com/x2v0/goshell/app/go/pkg/android-api"
+	"github.com/x2v0/goshell/pkg/repository"
+	"github.com/x2v0/goshell/pkg/repository/github"
+	"github.com/x2v0/goshell/pkg/android-api"
 
 	webviewdbg "github.com/x2v0/webview-dbg"
 )
@@ -297,7 +297,7 @@ func main() {
 	shellTimeout := flag.Duration("shell-timeout", 30*time.Second, "shell_exec default timeout")
 	shellMaxOut := flag.Int("shell-max-output", 262144, "shell_exec max stdout/stderr bytes")
 	devFlag := flag.Bool("dev", false, "dev mode: serve UI from disk (hot reload)")
-	uiDir := flag.String("ui-dir", "app/go/cmd/server/ui", "UI dir for -dev mode")
+	uiDir := flag.String("ui-dir", "cmd/server/ui", "UI dir for -dev mode")
 	pollEvents := flag.Bool("poll-events", false, "poll Android events (battery/network/theme/screen-lock/low-memory)")
 	pollInterval := flag.Duration("poll-interval", 30*time.Second, "android events polling interval")
 	flag.Parse()

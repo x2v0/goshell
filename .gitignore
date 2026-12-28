@@ -1,8 +1,6 @@
 # Go build artifacts
 build/
 dist/
-app/go/server
-app/go/server-min
 *.so
 
 # Generated Android files (created by Makefile)
@@ -18,4 +16,4 @@ app/android/app/src/main/java/
 .vscode/
 
 # Test artifacts
-app/go/content/
+content/

@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/x2v0/goshell/app/go/pkg/repository"
+	"github.com/x2v0/goshell/pkg/repository"
 	"strings"
 )
 

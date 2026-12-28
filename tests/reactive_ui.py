@@ -16,8 +16,8 @@ def expect(cond, msg):
         sys.exit(1)
     print("PASS: " + msg)
 
-app = open("app/go/cmd/server/ui/app.js", encoding="utf-8").read()
-mock = open("app/go/cmd/server/ui/mock.js", encoding="utf-8").read()
+app = open("cmd/server/ui/app.js", encoding="utf-8").read()
+mock = open("cmd/server/ui/mock.js", encoding="utf-8").read()
 
 expect("EventSource('/api/events?topic=log')" in app, "app.js: EventSource(topic=log)")
 expect("EventSource('/api/events?topic=file')" in app, "app.js: EventSource(topic=file)")

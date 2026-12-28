@@ -21,8 +21,8 @@ TOOLS = [
 
 # files / dirs required for goshell
 PATHS = [
-    "app/go",
-    "app/go/cmd/server",
+    "cmd",
+    "cmd/server",
     "tests",
     "scripts",
     "Makefile",

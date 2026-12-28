@@ -6,7 +6,7 @@ test-ipc:  ## Run IPC v1 RED tests (probe_java + bridge_api, BUG-010..013)
 	@echo "=== bridge_api (Go safblob + Java handleLocal) ==="
 	@python3 tests/bridge_api.py
 
-test-token:  ## BUG-015: пустой token -> отказ старта (SRS API-03)
+test-token: $(BUILD_DIR)/server_roF  ## BUG-015: пустой token -> отказ старта (SRS API-03)
 	@python3 tests/token_required.py
 
 test-contract: $(BUILD_DIR)/server_roF  ## API contract (BUG-016: 405/404/options)

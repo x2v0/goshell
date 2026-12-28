@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/x2v0/goshell/app/go/pkg/repository/github"
+	"github.com/x2v0/goshell/pkg/repository/github"
 )
 
 func init() {

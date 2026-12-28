@@ -142,7 +142,7 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 
 71 метод: battery, wifi, sms, camera, sensors, apps, logcat, theme, screenLock, lowMemory, biometrics, secureStorage, openURL, …
 - Java (`goshell/android/`, `dev.mtapi`): `AndroidAPI`, `AndroidApiImpl`, `JavaBridge`, `MainActivity`.
-- Go (`app/go/pkg/android-api/`): `android_api.go` (`//go:build android`), `android_mock.go` (`!android`).
+- Go (`pkg/android-api/`): `android_api.go` (`//go:build android`), `android_mock.go` (`!android`).
 - `Methods()` — 71 метод (в `android_api.go` и `android_mock.go`).
 - MCP: `android` + `android_methods`.
 - REST: `/api/andr/<method>`.
@@ -187,6 +187,6 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 
 ## 📚 Ссылки
 
-- `BUGS.md` — реестр (BUG-007…021 + CFG-02).
+- `BUGS.txt` — реестр (BUG-007…021 + CFG-02).
 - `docs/IPC-v1.md` — контракт Go ↔ Java.
 - `ROADMAP.md` — фокус `sick` → `deepsick`.

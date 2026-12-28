@@ -139,4 +139,4 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `Eval`, `HTML`, `Query`, `Click`, `T
 - `ARCHITECTURE.md` — LEGO, build tags, API, MCP, events, ws, github, dns, shell, webview-dbg, android-api.
 - `ROADMAP.md` — фокус `sick` → `deepsick`.
 - `docs/IPC-v1.md` — контракт Go ↔ Java (safblob).
-- `BUGS.md` — реестр.
+- `BUGS.txt` — реестр.

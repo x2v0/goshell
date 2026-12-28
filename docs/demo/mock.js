@@ -30,7 +30,7 @@
     }),
     '/api/files': () => jsonResponse([
       { Path: 'README.md', Size: 1234, IsDir: false },
-      { Path: 'BUGS.md', Size: 5678, IsDir: false },
+      { Path: 'BUGS.txt', Size: 5678, IsDir: false },
       { Path: 'docs', Size: 0, IsDir: true }
     ]),
     '/api/logs': () => jsonResponse({

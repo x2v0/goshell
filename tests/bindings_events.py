@@ -9,7 +9,7 @@ Checks:
 """
 import sys, pathlib
 
-ROOT = pathlib.Path("app/go/cmd/server/ui")
+ROOT = pathlib.Path("cmd/server/ui")
 DTS = ROOT / "events.d.ts"
 
 def expect(cond, msg):

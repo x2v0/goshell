@@ -6,7 +6,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/x2v0/goshell/app/go/pkg/android-api"
+	"github.com/x2v0/goshell/pkg/android-api"
 )
 
 // startAndroidEvents polls android-api and emits Android.* events on the Bus.

@@ -3,7 +3,7 @@
 # server_host — host-сборка (GOOS=linux, !android -> android_mock.go)
 $(BUILD_DIR)/server_host: $(GO_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_host ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags rw -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
+	@CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags rw -trimpath -ldflags="-s -w" -o $@ ./cmd/server
 
 # test-mcp.mk — тесты mcp (вынесено из Makefile)
 

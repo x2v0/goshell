@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/x2v0/goshell/app/go/pkg/dns"
-	"github.com/x2v0/goshell/app/go/pkg/repository"
+	"github.com/x2v0/goshell/pkg/dns"
+	"github.com/x2v0/goshell/pkg/repository"
 )
 
 // Repo — GitHub-репозиторий как источник (read-only через REST API).

@@ -9,8 +9,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/x2v0/goshell/app/go/pkg/mesh"
-	"github.com/x2v0/goshell/app/go/pkg/repository/github"
+	"github.com/x2v0/goshell/pkg/mesh"
+	"github.com/x2v0/goshell/pkg/repository/github"
 )
 
 // initMesh — запускает Yggdrasil-нод в sick-сборке (compile-time).

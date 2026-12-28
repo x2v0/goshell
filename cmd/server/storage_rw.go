@@ -6,10 +6,10 @@ import (
 
 	"strings"
 
-	"github.com/x2v0/goshell/app/go/pkg/repository"
-	"github.com/x2v0/goshell/app/go/pkg/repository/github"
-	"github.com/x2v0/goshell/app/go/pkg/repository/fs"
-	"github.com/x2v0/goshell/app/go/pkg/repository/safblob"
+	"github.com/x2v0/goshell/pkg/repository"
+	"github.com/x2v0/goshell/pkg/repository/github"
+	"github.com/x2v0/goshell/pkg/repository/fs"
+	"github.com/x2v0/goshell/pkg/repository/safblob"
 )
 
 func setupStorage(root, storageURL string) (repository.Repository, error) {

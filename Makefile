@@ -12,8 +12,8 @@ doctor:  ## Check environment (go/python3/node/make/wta/git/bash + files)
 all: $(BUILD_DIR)/base.apk $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/goRW.apk $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/webRW.apk  ## Build all 5 APKs
 
 # ---- Source lists (for change detection) ----
-GO_SRCS := $(shell find app/go -name '*.go' 2>/dev/null)
-UI_SRCS := $(shell find app/go/cmd/server/ui -type f 2>/dev/null)
+GO_SRCS := $(shell find cmd pkg -name '*.go' 2>/dev/null)
+UI_SRCS := $(shell find cmd/server/ui -type f 2>/dev/null)
 BASE_SRCS := $(shell find base -type f 2>/dev/null)
 
 # ---- Build dir ----
@@ -28,27 +28,27 @@ $(BUILD_DIR)/base.apk: $(BASE_SRCS) wta-base.yaml | $(BUILD_DIR)
 # ---- Go binaries ----
 $(BUILD_DIR)/server_ro: $(GO_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_ro ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server-min-raw
+	@CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o $@ ./cmd/server-min-raw
 
 $(BUILD_DIR)/server_roF: $(GO_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_roF ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
+	@CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o $@ ./cmd/server
 
 $(BUILD_DIR)/server_rw: $(GO_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_rw ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags rw -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
+	@CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags rw -trimpath -ldflags="-s -w" -o $@ ./cmd/server
 
 $(BUILD_DIR)/server_web_ro: $(GO_SRCS) $(UI_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_web_ro ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags web -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
+	@CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags web -trimpath -ldflags="-s -w" -o $@ ./cmd/server
 
 $(BUILD_DIR)/server_web_rw: $(GO_SRCS) $(UI_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_web_rw ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web" -trimpath -ldflags="-s -w" -o ../../$@ ./cmd/server
+	@CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web" -trimpath -ldflags="-s -w" -o $@ ./cmd/server
 
 $(BUILD_DIR)/server_sick: $(GO_SRCS) $(UI_SRCS) | $(BUILD_DIR)
 	@echo "=== Building server_sick ==="
-	@cd app/go && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web sick" -trimpath -ldflags="-s -w -checklinkname=0" -o ../../$@ ./cmd/server
+	@CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -tags "rw web sick" -trimpath -ldflags="-s -w -checklinkname=0" -o $@ ./cmd/server
 
 # ---- APK targets (with inline staging) ----
 $(BUILD_DIR)/goRO.apk: $(BUILD_DIR)/base.apk $(BUILD_DIR)/server_ro
@@ -170,8 +170,8 @@ test-andr: $(BUILD_DIR)/server_host  ## /andr/* (all 65 endpoints exist, mock)
 # ---- Dev (hot reload) ----
 dev:  ## Dev: run server_web_rw (-dev, host) for hot reload
 	@echo "=== dev: server_web_rw -dev (host) ==="
-	@cd app/go && go build -tags "rw web" -o ../../$(BUILD_DIR)/server_dev ./cmd/server
-	@$(BUILD_DIR)/server_dev -dev -ui-dir app/go/cmd/server/ui -port 8333 -token $(TOKEN) -root content
+	@go build -tags "rw web" -o $(BUILD_DIR)/server_dev ./cmd/server
+	@$(BUILD_DIR)/server_dev -dev -ui-dir cmd/server/ui -port 8333 -token $(TOKEN) -root content
 
 dev-apk: $(BUILD_DIR)/webRW.apk  ## Build+install webRW.apk for dev (uses local UI via -dev)
 	@echo "=== dev-apk: webRW.apk ==="

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import pathlib
 
-ROOT = pathlib.Path("app/go/cmd/server")
+ROOT = pathlib.Path("cmd/server")
 UI = ROOT / "ui"
 
 # REST endpoints (static list; update when adding routes)

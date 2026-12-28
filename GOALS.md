@@ -177,7 +177,7 @@
 
 ## 11. Контроль качества (Хипп)
 
-- **Любая ошибка → тест** (`BUGS.md`, `BUG-007…023 + CFG-02`).
+- **Любая ошибка → тест** (`BUGS.txt`, `BUG-007…023 + CFG-02`).
 - **Фикс без теста не принимается.**
 - **Хипп:** `test-unit`, `test-goRO`/`goRW`/`webRO`/`webRW`, `test-ipc`, `test-token`, `test-contract`, `test-idem`, `test-sse`, `test-events`, `test-ws`, `test-github`, `test-github-write`, `test-github-cache`, `test-mcp`, `test-mcp-github`, `test-mcp-shell`, `test-mcp-android`, `test-mcp-events`, `test-mcp-ui`, `test-options`, `test-shell-ro`, `test-events-android`, `test-demo-pages`, `test-reactive-ui`, `test-bindings-events`, `test-doctor`, `test-shell-rest` — 25+ целей.
 - **Измерять, не гадать** — тест/лог/отчёт.
@@ -196,7 +196,7 @@
 - **reactive UI** — EventSource.
 - **demo** — `docs/demo/` (GitHub Pages).
 - **`/shell REST`** — POST (whitelist, deny, cwd, timeout).
-- **`BUGS.md`** — BUG-007…023 + CFG-02.
+- **`BUGS.txt`** — BUG-007…023 + CFG-02.
 
 ## 14. Отложено
 
@@ -208,6 +208,6 @@
 
 - `ROADMAP.md` — тактика (шаги).
 - `ARCHITECTURE.md` — LEGO, API, MCP.
-- `BUGS.md` — реестр (BUG-007…023 + CFG-02).
+- `BUGS.txt` — реестр (BUG-007…023 + CFG-02).
 - `README.md` — что умеет.
 - `docs/IPC-v1.md` — контракт Go ↔ Java.

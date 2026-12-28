@@ -37,9 +37,9 @@ code, body = req("/api/files?path=README.md")
 expect(code == 200, "GET ?path=README.md -> 200 (got %d)" % code)
 expect(b"goshell" in body, "README.md содержит 'goshell' (%d bytes)" % len(body))
 
-code, body = req("/api/files?path=BUGS.md")
-expect(code == 200, "GET ?path=BUGS.md -> 200")
-expect(b"BUG-010" in body, "BUGS.md содержит 'BUG-010'")
+code, body = req("/api/files?path=BUGS.txt")
+expect(code == 200, "GET ?path=BUGS.txt -> 200")
+expect(b"BUG-010" in body, "BUGS.txt содержит 'BUG-010'")
 
 code, body = req("/api/files?path=no-such-file.md")
 expect(code == 404, "GET ?path=no-such-file.md -> 404 (got %d)" % code)

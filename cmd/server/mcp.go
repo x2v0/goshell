@@ -13,9 +13,9 @@ import (
 
 	"sort"
 
-	"github.com/x2v0/goshell/app/go/pkg/repository"
-	"github.com/x2v0/goshell/app/go/pkg/repository/github"
-	"github.com/x2v0/goshell/app/go/pkg/android-api"
+	"github.com/x2v0/goshell/pkg/repository"
+	"github.com/x2v0/goshell/pkg/repository/github"
+	"github.com/x2v0/goshell/pkg/android-api"
 	webviewdbg "github.com/x2v0/webview-dbg"
 )
 
