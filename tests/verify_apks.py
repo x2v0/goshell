@@ -23,8 +23,8 @@ APKS = [
     "build/webRO.apk",
     "build/webRW.apk",
 ]
-VERSION_CODE = 3
-VERSION_NAME = "0.1.8"
+VERSION_CODE = 4
+VERSION_NAME = "0.2.0"
 WITH_LIB = {"build/goRO.apk", "build/goRW.apk", "build/webRO.apk", "build/webRW.apk"}
 
 

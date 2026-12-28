@@ -114,7 +114,7 @@ inspect:  ## Inspect all 5 APKs via wta inspect --json (rule #22)
 		wta inspect "$$f" --json || exit 1; \
 	done
 
-verify:  ## Verify 5 APKs: versionCode=3, versionName=0.1.8, 4 unique jniLibs sha256
+verify:  ## Verify 5 APKs: versionCode=4, versionName=0.2.0, 4 unique jniLibs sha256
 	@python3 tests/verify_apks.py
 
 release: clean all verify inspect  ## Clean, build 5 APK, verify, inspect

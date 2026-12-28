@@ -1,8 +1,8 @@
 app:
   name: "base"
   package: "com.x2v0.goshell.base"
-  versionCode: 3
-  versionName: "0.1.8"
+  versionCode: 4
+  versionName: "0.2.0"
 type: custom
 custom:
   sources:
