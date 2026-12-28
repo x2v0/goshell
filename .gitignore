@@ -17,3 +17,4 @@ app/android/app/src/main/java/
 
 # Test artifacts
 content/
+node_modules/
