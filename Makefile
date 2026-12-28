@@ -1,5 +1,5 @@
 TOKEN ?= secret123
-.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android test-mcp-events test-mcp-ui test-bindings-events test-doctor doctor test-events-android test-shell-rest test-demo-pages test-reactive-ui test-from-scratch sick bindings dev dev-apk
+.PHONY: help all clean stage-headless stage-web tests tests-web test-unit test-goRO test-goRW test-webRO test-webRW inspect verify goRO goRW webRO webRW test-ipc test-token test-contract release test-idem test-sse test-events test-ws test-github test-github-real test-github-write test-github-write-real test-github-cache test-mcp test-mcp-github test-mcp-shell test-options test-shell-ro test-mcp-android test-mcp-events test-mcp-ui test-bindings-events test-doctor doctor test-events-android test-shell-rest test-demo-pages test-reactive-ui test-from-scratch sick bindings dev dev-apk wdbg
 BUILD_DIR := build
 
 # ---- help ----
@@ -9,7 +9,7 @@ help:  ## Show this help
 doctor:  ## Check environment (go/python3/node/make/wta/git/bash + files)
 	@python3 scripts/doctor.py
 
-all: $(BUILD_DIR)/base.apk $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/goRW.apk $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/webRW.apk  ## Build all 5 APKs
+all: $(BUILD_DIR)/base.apk $(BUILD_DIR)/goRO.apk $(BUILD_DIR)/goROF.apk $(BUILD_DIR)/goRW.apk $(BUILD_DIR)/webRO.apk $(BUILD_DIR)/webRW.apk $(BUILD_DIR)/sick.apk  ## Build all 7 APKs
 
 # ---- Source lists (for change detection) ----
 GO_SRCS := $(shell find cmd pkg -name '*.go' 2>/dev/null)
@@ -108,13 +108,13 @@ stage-web: bindings  ## Stage Java sources for web (webRO/webRW)
 	@cp android/AndroidManifest.web.xml app/android/app/src/main/AndroidManifest.xml
 
 # ---- Demo (just install) ----
-inspect:  ## Inspect all 5 APKs via wta inspect --json (rule #22)
-	@for f in build/base.apk build/goRO.apk build/goRW.apk build/webRO.apk build/webRW.apk; do \
+inspect:  ## Inspect all 7 APKs via wta inspect --json (rule #22)
+	@for f in build/base.apk build/goRO.apk build/goROF.apk build/goRW.apk build/webRO.apk build/webRW.apk build/sick.apk; do \
 		echo "=== $$f ==="; \
 		wta inspect "$$f" --json || exit 1; \
 	done
 
-verify:  ## Verify 5 APKs: versionCode=4, versionName=0.2.0, 4 unique jniLibs sha256
+verify:  ## Verify 7 APKs: versionCode=5, versionName=0.3.0, 6 unique jniLibs sha256
 	@python3 tests/verify_apks.py
 
 release: clean all verify inspect  ## Clean, build 5 APK, verify, inspect
@@ -140,6 +140,9 @@ sick: $(BUILD_DIR)/sick.apk  ## Build sick.apk (web + rw + shell allow, for deep
 	@echo "=== sick.apk ready ==="
 	@echo "=== Installing sick ==="
 	@termux-open $<
+
+wdbg:  ## Add webview-dbg (wdbg) to UI (idempotent, scripts/add_wdbg.py)
+	@python3 scripts/add_wdbg.py
 
 # ---- Clean ----
 clean:  ## Remove build dir, staged Java, jniLibs, manifest

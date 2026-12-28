@@ -74,8 +74,24 @@
             </div>
         </div>
     </main>
+    <script src="/ui/debug.js"></script>
     <script src="/ui/mock.js"></script>
     <script src="/ui/bindings.js"></script>
     <script src="/ui/app.js"></script>
+    <button id="wdbg-fab" title="webview-dbg (CDP: DOM/logs/net/eval)">🪲 wdbg</button>
+    <div id="wdbg-panel" class="wdbg-panel" style="display:none;">
+        <div class="wdbg-head"><span>wdbg — __WEBVIEW_DBG__</span><button id="wdbg-close">×</button></div>
+        <div class="wdbg-tabs">
+            <button data-wtab="dom">DOM</button>
+            <button data-wtab="logs">Logs</button>
+            <button data-wtab="net">Net</button>
+            <button data-wtab="eval">Eval</button>
+        </div>
+        <pre id="wdbg-out" class="terminal"></pre>
+        <div id="wdbg-eval-row" style="display:none;">
+            <input id="wdbg-eval-in" placeholder="JS expr" style="flex:1; padding:6px;">
+            <button id="wdbg-eval-btn" class="btn">Run</button>
+        </div>
+    </div>
 </body>
 </html>

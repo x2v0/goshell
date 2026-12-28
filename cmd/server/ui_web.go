@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	webviewdbg "github.com/x2v0/webview-dbg"
 )
 
 //go:embed ui/*
@@ -25,6 +26,11 @@ func setupUI(mux *http.ServeMux, token string, dev bool, uiDir string) {
 		}
 		fmt.Fprintf(w, "%d", st.ModTime().UnixNano())
 	})
+	mux.HandleFunc("/ui/debug.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/javascript")
+		w.Write([]byte(webviewdbg.JS()))
+	})
+
 	if dev {
 		fs := http.FileServer(http.Dir(uiDir))
 		mux.Handle("/ui/", http.StripPrefix("/ui/", fs))

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Verify 5 goshell APKs via `wta inspect --json`.
+"""Verify 7 goshell APKs via `wta inspect --json`.
 
 Checks:
-  - versionCode == 2, versionName == '0.1.5' (all 5)
-  - apkSha256 non-empty (all 5)
+  - versionCode == 5, versionName == '0.3.0' (all 7)
+  - apkSha256 non-empty (all 7)
   - base.apk: 0 jniLibs
-  - goRO/goRW/webRO/webRW: exactly 1 jniLib, 4 UNIQUE sha256
+  - goRO/goROF/goRW/webRO/webRW/sick: exactly 1 jniLib, 6 UNIQUE sha256
     (proves wta embedded different server binaries per build tag)
 
 Hipp-style: exit 1 on any mismatch. Used by `make verify` and CI/agent-proof.
@@ -19,13 +19,15 @@ WTA = os.environ.get("WTA", "wta")
 APKS = [
     "build/base.apk",
     "build/goRO.apk",
+    "build/goROF.apk",
     "build/goRW.apk",
     "build/webRO.apk",
     "build/webRW.apk",
+    "build/sick.apk",
 ]
-VERSION_CODE = 4
-VERSION_NAME = "0.2.0"
-WITH_LIB = {"build/goRO.apk", "build/goRW.apk", "build/webRO.apk", "build/webRW.apk"}
+VERSION_CODE = 5
+VERSION_NAME = "0.3.0"
+WITH_LIB = {"build/goRO.apk", "build/goROF.apk", "build/goRW.apk", "build/webRO.apk", "build/webRW.apk", "build/sick.apk"}
 
 
 def inspect(apk):

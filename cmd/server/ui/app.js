@@ -192,3 +192,39 @@ if (window.GOSHELL_DEV) {
         } catch (e) {}
     }, 1500);
 }
+
+// ---- wdbg (webview-dbg: __WEBVIEW_DBG__ — DOM/logs/net/eval) ----
+(function(){
+  var fab = document.getElementById('wdbg-fab');
+  var panel = document.getElementById('wdbg-panel');
+  if (!fab || !panel) return;
+  var out = document.getElementById('wdbg-out');
+  var evalRow = document.getElementById('wdbg-eval-row');
+  var evalIn = document.getElementById('wdbg-eval-in');
+  var evalBtn = document.getElementById('wdbg-eval-btn');
+  var cur = 'dom';
+  function dbg() { return window.__WEBVIEW_DBG__; }
+  function render(tab) {
+    cur = tab;
+    if (!dbg()) { out.textContent = 'debug.js not loaded'; return; }
+    if (tab === 'dom') { try { out.textContent = JSON.stringify(dbg().domTree(4), null, 2); } catch(e) { out.textContent = 'err: '+e; } }
+    else if (tab === 'logs') { out.textContent = JSON.stringify(dbg().logs().slice(-50), null, 2); }
+    else if (tab === 'net') { out.textContent = JSON.stringify(dbg().net().slice(-30), null, 2); }
+    else if (tab === 'eval') { evalRow.style.display = 'flex'; out.textContent = 'Enter JS and press Run'; }
+    if (tab !== 'eval') evalRow.style.display = 'none';
+  }
+  fab.addEventListener('click', function(){ var open = panel.style.display !== 'none'; panel.style.display = open ? 'none' : 'block'; if (!open) render(cur); });
+  document.getElementById('wdbg-close').addEventListener('click', function(){ panel.style.display = 'none'; });
+  panel.querySelectorAll('[data-wtab]').forEach(function(b){ b.addEventListener('click', function(){ render(b.dataset.wtab); }); });
+  if (evalBtn) evalBtn.addEventListener('click', async function(){ if (!dbg()) { out.textContent = 'debug.js not loaded'; return; } try { var v = await dbg().eval(evalIn.value); out.textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2); } catch(e) { out.textContent = 'err: '+e; } });
+})();
+
+// ---- демо кубиков: Events/MCP/Android/Shell/DevTools/Mesh ----
+async function jfetch(url, opts) { const r = await fetch(url, Object.assign({headers}, opts||{})); const t = await r.text(); return 'HTTP ' + r.status + '\n' + t; }
+async function loadEvents() { const out = document.getElementById('events-output'); if (!out) return; out.textContent = 'SSE open...'; if (window.EventSource) { const es = new EventSource('/api/events?topic=*'); es.addEventListener('message', function(e){ out.textContent += '\n' + e.data; }); } else { out.textContent = 'no EventSource'; } }
+async function mcpToolsList() { const out = document.getElementById('mcp-output'); if (!out) return; out.textContent = '...'; out.textContent = await jfetch('/mcp', {method:'POST', headers: Object.assign({}, headers, {'Content-Type':'application/json'}), body: JSON.stringify({jsonrpc:'2.0', id:1, method:'tools/list'})}); }
+async function mcpCall(name, args) { const out = document.getElementById('mcp-output'); if (!out) return; out.textContent = '...'; out.textContent = await jfetch('/mcp', {method:'POST', headers: Object.assign({}, headers, {'Content-Type':'application/json'}), body: JSON.stringify({jsonrpc:'2.0', id:1, method:'tools/call', params:{name:name, arguments:args||{}}})}); }
+async function andrCall(m) { const out = document.getElementById('andr-output'); if (!out) return; out.textContent = '...'; out.textContent = await jfetch('/api/andr/' + m); }
+async function shellExec(cmd, args) { const out = document.getElementById('shell-output'); if (!out) return; out.textContent = '...'; out.textContent = await jfetch('/shell', {method:'POST', headers: Object.assign({}, headers, {'Content-Type':'application/json'}), body: JSON.stringify({cmd:cmd, args:args||[]})}); }
+async function devtoolsJson() { const out = document.getElementById('devtools-output'); if (!out) return; out.textContent = '...'; out.textContent = await jfetch('/api/devtools/json'); }
+
