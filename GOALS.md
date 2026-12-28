@@ -198,6 +198,13 @@
 - **`/shell REST`** — POST (whitelist, deny, cwd, timeout).
 - **`BUGS.txt`** — BUG-007…023 + CFG-02.
 
+## 13.5. pkg/events + pkg/mcp (v0.2.x)
+
+- `pkg/events/` — `Bus`, `Emit`, `Subscribe`, `SSEHandler`, `Handler` (WS), `StartAndroidEvents`.
+- `pkg/mcp/` — ядро (`MCP`, `Register`, `Handle`, `Options`, `Idem`); 33 tools через `Register` (`mcp_tools_*.go`).
+- `goshell-plugins` — 8 плагинов: `mesh`, `android`, `dns`, `github`, `fs`, `events`, `safblob`, `webview-dbg`.
+- `deepsick` — оркестратор: 8 плагинов + `/api/devtools/json`.
+
 ## 14. Отложено
 
 - **WebView** (W-15..W-19) — после `deepsick`.

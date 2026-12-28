@@ -123,6 +123,18 @@
 
 **Stateless** — без сессий; `_meta` в запросе.
 
+## 🧩 MCP (`pkg/mcp/`, `Register` — everything is plugin)
+
+- `pkg/mcp/` — ядро: `MCP` (`New`, `Register(Tool)`, `Tools()`, `Handle`), `Tool` (`ToolSpec` + `Handler`), `Options`, `IdemResult`/`IdemGet`/`IdemPut`.
+- **33 tools** — плагины (`Register`): `mcp_tools_file.go` (3), `mcp_tools_gh.go` (19), `mcp_tools_andr.go` (2), `mcp_tools_events.go` (2), `mcp_tools_ui.go` (6), `mcp_shell.go` (1, `rw`), `mesh_sick.go` (3, `sick`).
+- `/mcp` → `m.Handle` (`server/discover`, `tools/list`, `tools/call`).
+- Новый tool — `m.Register(mcp.Tool{...})` — без правки ядра.
+
+## 🔔 Events (`pkg/events/`)
+
+- `pkg/events/` — `events.go` (`Bus`, `Emit`, `Subscribe`, `RegisterEventType`, `EventTypes`), `ws.go` (`Handler`), `android_events.go` (`StartAndroidEvents`), `sse.go` (`SSEHandler`), `events_test.go`.
+- `cmd/server/main.go` — `/api/events` → `events.SSEHandler(bus)`, `/api/ws` → `events.Handler(bus)`.
+
 ## 🐚 Shell (`shell.go`, `shellcfg.go`, `mcp_shell.go`)
 
 `shell_exec` — MCP (только `rw` + `-allow-shell`; в `sick` — `allow=true`).

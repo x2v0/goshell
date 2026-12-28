@@ -80,6 +80,8 @@ Build tags: `rw` (SAF), `web` (embed UI), `sick` (shell allow). `variant`/`mode`
 
 ## 🧠 MCP (`/mcp`, JSON-RPC 2.0, stateless `2026-07-28`)
 
+> **Ядро** — `pkg/mcp/` (`MCP`, `Register`, `Handle`). **33 tools** — плагины (`mcp_tools_*.go` — `Register`). Новый tool — `m.Register(mcp.Tool{...})`.
+
 `POST /mcp` — auth Bearer; `GET` → 405; без Bearer → 401.
 
 - `server/discover` — `protocolVersion`, `serverInfo`, `capabilities`.
