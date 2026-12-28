@@ -196,4 +196,5 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 - `goshell-plugins` — внешние `stc-go` плагины (`https://github.com/x2v0/goshell-plugins`).
 - `BUGS.txt` — реестр (BUG-007…021 + CFG-02).
 - `docs/IPC-v1.md` — контракт Go ↔ Java.
+- `docs/SHELL-PLUGIN.md` — `shell` как платформа плагинов (Termux → TTY, proot ❌).
 - `ROADMAP.md` — фокус `sick` → `deepsick`.

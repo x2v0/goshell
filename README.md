@@ -140,5 +140,6 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `Eval`, `HTML`, `Query`, `Click`, `T
 - `ARCHITECTURE.md` — LEGO, build tags, API, MCP, events, ws, github, dns, shell, webview-dbg, android-api.
 - `ROADMAP.md` — фокус `sick` → `deepsick`.
 - `docs/IPC-v1.md` — контракт Go ↔ Java (safblob).
+- `docs/SHELL-PLUGIN.md` — `shell` как платформа плагинов (Termux → TTY, proot ❌).
 - `BUGS.txt` — реестр.
 - `goshell-plugins` — внешние `stc-go` плагины (`https://github.com/x2v0/goshell-plugins`).

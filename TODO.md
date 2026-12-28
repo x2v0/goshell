@@ -14,7 +14,7 @@
   - [x] `github` — `gh_*` 19 MCP — ✅ (`github_plugin.go`)
   - [x] `fs` — локальная ФС (Repository) — ✅ (`fs_plugin.go`)
   - [ ] `webview-dbg` (CDP) — 6 `ui_*` MCP — ⏳
-  - [ ] `shell` — `shell_exec` (MCP), `/shell` REST — ⏳
+  - [ ] `shell` — `shell_exec` (MCP), `/shell` REST — ⏳ **ОТЛОЖЕНО** (см. `docs/SHELL-PLUGIN.md`: TTY — future, proot ❌, плагины `shell-*`)
   - [x] `events` — `Bus`, `emit_event`/`wait_for_event`, SSE/WS — ✅ (`pkg/events/` — `cec90bd`, `goshell-plugins/events`)
   - [ ] `mcp` — `/mcp` JSON-RPC 2.0 — ⏳
   - [ ] `safblob` — SAF (Unix-сокет), IPC v1 — ⏳
@@ -63,6 +63,8 @@
 
 ## Отложено
 
+- [ ] **`shell` plugin** — отложено (TTY — future, proot ❌; см. `docs/SHELL-PLUGIN.md`). Плагины: `shell` (core), `shell-whitelist`, `shell-deny-list`, `shell-deny-args`, `shell-paths`, `shell-env-clean`, `shell-timeout`, `shell-maxoutput`, `shell-audit-ring`, `shell-audit-jsonl`, `shell-approval-auto`, `shell-sandbox-none`, `shell-preset` — **потом** (после `mcp`/`webview-dbg`/`safblob`)
+- [ ] **TTY** (будущее, `ctx`-plugin) — лёгкий встроенный интерпретатор (no subprocess, no env leak, no path escape, no network, no fork, audit, sandbox built-in). Замена Termux. **Proot — ❌**
 - [ ] Старые теги (`v0.1.0`…`v0.1.5` goshell, `v0.1.1`…`v0.5.1` deepsick) — `fetch --tags` rejected (локальные новые hash vs GitHub старые) — **не** трогать (мой выбор) / перезаписать (`push --force --tags`) / удалить
 - [ ] `goshell` сокращения (`pkg/android-api` → `pkg/andr`, `pkg/repository/github` → `pkg/gh`, `pkg/repository/fs` → `pkg/fs`, `pkg/repository/safblob` → `pkg/saf`, `pkg/repository` → `pkg/repo`) — **ломает deepsick** (оба репо сразу)
 - [ ] `app/go/` → корень в deepsick — не сейчас (deepsick — не goshell)
