@@ -131,7 +131,8 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `Eval`, `HTML`, `Query`, `Click`, `T
 - **Универсальность** — любой топик, любой транспорт, один `Bus`.
 - **RO-семантика на сборке** — `goRO` физически не может писать.
 - **Хипп** — любая ошибка → тест.
-- **все кубики goshell = `ctx`-плагины (`stc-go` fibers)** — пример: `mesh` (`ygg`, 3 MCP)
+- **все кубики goshell = `ctx`-плагины (`stc-go` fibers)** — **внешние** (`github.com/x2v0/goshell-plugins`), **не** в deepsick — пример: `mesh` (`ygg`, 3 MCP), `events` (`Bus`, SSE/WS)
+- **deepsick — оркестратор** — `root.Load(...)` — импорт из `goshell-plugins`
 - **`sick` — базис `deepsick`** — `deepsick = sick + ctx`.
 
 ## 📚 Документация
@@ -140,3 +141,4 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `Eval`, `HTML`, `Query`, `Click`, `T
 - `ROADMAP.md` — фокус `sick` → `deepsick`.
 - `docs/IPC-v1.md` — контракт Go ↔ Java (safblob).
 - `BUGS.txt` — реестр.
+- `goshell-plugins` — внешние `stc-go` плагины (`https://github.com/x2v0/goshell-plugins`).

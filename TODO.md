@@ -5,6 +5,8 @@
 
 ## Сейчас — доделать все goshell plugins (`ctx`, `stc-go`)
 
+> **Плагины — внешние** (`github.com/x2v0/goshell-plugins`) — **не** в deepsick. deepsick — **оркестратор** (`root.Load(...)` — импорт из `goshell-plugins`).
+
 - [ ] **Плагины `ctx` (stc-go)** — доделать все кубики goshell как `ctx`-плагины:
   - [x] `mesh` (`ygg`) — 3 MCP (`mesh_status`/`mesh_lan`/`mesh_direct`) — ✅ (deepsick `cmd/core/mesh_plugin.go`)
   - [x] `android-api` (71) — MCP `android`+`android_methods` — ✅ (`android_plugin.go`)
@@ -13,16 +15,23 @@
   - [x] `fs` — локальная ФС (Repository) — ✅ (`fs_plugin.go`)
   - [ ] `webview-dbg` (CDP) — 6 `ui_*` MCP — ⏳
   - [ ] `shell` — `shell_exec` (MCP), `/shell` REST — ⏳
-  - [ ] `events` — `Bus`, `emit_event`/`wait_for_event`, SSE/WS — ⏳
+  - [x] `events` — `Bus`, `emit_event`/`wait_for_event`, SSE/WS — ✅ (`pkg/events/` — `cec90bd`, `goshell-plugins/events`)
   - [ ] `mcp` — `/mcp` JSON-RPC 2.0 — ⏳
   - [ ] `safblob` — SAF (Unix-сокет), IPC v1 — ⏳
   - [ ] `files` / `repository` — `fs`, `safblob`, `github` — ⏳
-  - [ ] `sick` — базис APK (rw+web+shell allow) — ⏳ (**уточнить:** плагин или базис APK — не `stc-go` плагин)
+  - [x] `sick` — базис APK (rw+web+shell allow) — **не** `stc-go` плагин (APK-базис; убрать из списка плагинов)
 
 ### Вопросы по плагинам (уточнить)
 
-- [ ] `sick` — в списке плагинов **оставить** (как «базис APK», не `stc-go` плагин) / **убрать**?
-- [ ] `files`/`repository` — один плагин или **три** (`fs`, `safblob`, `github`)? (сейчас `fs` + `github` — отдельные плагины; `safblob` — ⏳)
+- [x] `sick` — **убрать** из списка плагинов (это **базис APK**, не `stc-go` плагин) — ✅
+- [ ] `files`/`repository` — `fs` + `github` — ✅ (в `goshell-plugins`); `safblob` — ⏳ (обсудить: один плагин или три)
+
+
+### goshell-plugins — создан
+
+- [x] `goshell-plugins` — `github.com/x2v0/goshell-plugins` (public, `2123daa`) — 6 плагинов: `mesh`, `android`, `dns`, `github`, `fs`, `events`
+- [x] `deepsick` — оркестратор (`321819a`): 5 плагинов удалены, `main.go` — импорт `goshell-plugins`
+- [ ] `goshell` `v0.3.0` (тег — с `pkg/events`) + `go get` в deepsick (вместо `replace` локально)
 
 ## Далее — документация (`docs/`)
 

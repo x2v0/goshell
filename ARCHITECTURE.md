@@ -156,7 +156,7 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 
 **Архитектура `ctx`-плагинов (`stc-go`):** все кубики `goshell` = `ctx`-плагины (`stc-go` fibers). Пример — `mesh`:
 
-| Кубик `goshell` | `stc-go` плагин (`deepsick`) | Что даёт |
+| Кубик `goshell` | `stc-go` плагин (`goshell-plugins`) | Что даёт |
 |---|---|---|
 | `mesh` (`ygg`) | `mesh` | 3 MCP (`mesh_status`/`mesh_lan`/`mesh_direct`) |
 | `android-api` (71) | `android` | MCP `android`+`android_methods`, REST `/api/andr/*` |
@@ -172,8 +172,10 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 
 **Правило:** каждый кубик `goshell` (`sick`) — `stc-go` fiber (`Component`/`Inverse`) — revertible effects (LIFO), reactive coeffects (`Inject`), hot-reload. Не меняем ядро — добавляем fiber. Внутри плагина — свои MCP-инструменты.
 
+**Плагины — внешние** (`github.com/x2v0/goshell-plugins`), **не** в deepsick. deepsick — **оркестратор** (`root.Load(...)` — импорт из `goshell-plugins`). Кубики `goshell` (`pkg/<name>`) — compile-time; плагины `goshell-plugins` — runtime (импорт кубика).
+
 **Плагин использует `import` кубика** (не переписывает логику): `github.com/x2v0/goshell/pkg/<name>` → `stc.Component{Name, Apply}` → `ctx.Effect(func() stc.Inverse { ... return func() error { return Close() } })`. Пример — `mesh`: `cmd/core/mesh_plugin.go` → `import "github.com/x2v0/goshell/pkg/mesh"` → `mesh.Init()` / `mesh.Close()`.
-Если кубик ещё в `cmd/server/` (`package main` — `events`, `shell`, `mcp`) — сначала вынести в `pkg/<name>/`, затем плагин в deepsick (как `mesh`).
+Если кубик ещё в `cmd/server/` (`package main` — `shell`, `mcp`, ...) — сначала вынести в `pkg/<name>/`, затем плагин в **`goshell-plugins`** (как `mesh`/`events`).
 
 **Универсальность:** параметры плагина — env (не хардкод; `GITHUB_URL`, ...); если не задано — плагин пропускается (log), не падает; ошибка init — log, не падает (как `mesh`/`android-api`/`dns`).
 
@@ -191,6 +193,7 @@ CDP-клиент: `Pages`, `Handler`, `JS`, `NormalizeWS`, `Eval`, `HTML`, `Quer
 
 ## 📚 Ссылки
 
+- `goshell-plugins` — внешние `stc-go` плагины (`https://github.com/x2v0/goshell-plugins`).
 - `BUGS.txt` — реестр (BUG-007…021 + CFG-02).
 - `docs/IPC-v1.md` — контракт Go ↔ Java.
 - `ROADMAP.md` — фокус `sick` → `deepsick`.
